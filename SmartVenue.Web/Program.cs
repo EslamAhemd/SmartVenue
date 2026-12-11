@@ -33,6 +33,7 @@ using SmartVenue.Business.Services.Visits;
 using SmartVenue.Business.Services.WaitingList;
 using SmartVenue.DataAccess.Context;
 using SmartVenue.DataAccess.Seed;
+using SmartVenue.DataAccess.Email;
 using SmartVenue.Web.Extensions;
 using SmartVenue.Web.Services;
 
@@ -74,6 +75,11 @@ namespace SmartVenue.Web
                 options.ExpireTimeSpan = TimeSpan.FromDays(7);
             });
 
+            // ---- Email ----
+            builder.Services.Configure<EmailSettings>(
+                builder.Configuration.GetSection("Email"));
+
+
             // ---- App services ----
             builder.Services.AddHttpContextAccessor();
 
@@ -99,6 +105,8 @@ namespace SmartVenue.Web
 
             // ---- Notifications ----
             builder.Services.AddScoped<INotificationService, NotificationService>();
+            // ---- Email  ----
+            builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
             // ---- Support ----
             builder.Services.AddScoped<ISupportService, SupportService>();
             // ---- Reviews ----
