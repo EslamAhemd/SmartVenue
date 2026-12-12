@@ -1,4 +1,4 @@
-
+﻿
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SmartVenue.Business.Interfaces.Payments;
@@ -35,6 +35,7 @@ using SmartVenue.DataAccess.Context;
 using SmartVenue.DataAccess.Seed;
 using SmartVenue.Web.Extensions;
 using SmartVenue.Web.Services;
+using SmartVenue.Web.Services.Payments;
 
 namespace SmartVenue.Web
 {
@@ -110,6 +111,11 @@ namespace SmartVenue.Web
             builder.Services.AddScoped<IBookingService, BookingService>();
             // ---- Payments ----
             builder.Services.AddScoped<IPaymentService, PaymentService>();
+            builder.Services.Configure<PaymobOptions>(builder.Configuration.GetSection("Paymob"));
+            builder.Services.AddHttpClient<IPaymentGateway, PaymobGateway>(client =>
+            {
+                client.BaseAddress = new Uri(builder.Configuration["Paymob:BaseUrl"] ?? "https://accept.paymob.com/", UriKind.Absolute);
+            });
             // ---- Subscriptions ----
             builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
             // ---- QR Tickets ----

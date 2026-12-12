@@ -12,6 +12,9 @@ namespace SmartVenue.DataAccess.Configurations.Payments
             b.Property(x => x.Amount).HasPrecision(18, 2);
             b.Property(x => x.Currency).IsRequired().HasMaxLength(3);
             b.Property(x => x.ExternalReference).HasMaxLength(100);
+            b.Property(x => x.GatewayName).HasMaxLength(50);
+            b.Property(x => x.CheckoutUrl).HasMaxLength(2048);
+            b.Property(x => x.FailureReason).HasMaxLength(1000);
             b.Property(x => x.RowVersion).IsRowVersion();
 
             b.HasOne(x => x.Venue).WithMany().HasForeignKey(x => x.VenueId);
@@ -20,6 +23,9 @@ namespace SmartVenue.DataAccess.Configurations.Payments
             b.HasOne<SmartVenue.Business.Entities.Identity.ApplicationUser>().WithMany().HasForeignKey(x => x.CustomerId);
             b.HasOne<SmartVenue.Business.Entities.Identity.ApplicationUser>().WithMany().HasForeignKey(x => x.ConfirmedByUserId);
 
+            b.HasIndex(x => x.ExternalReference)
+                .IsUnique()
+                .HasFilter("[ExternalReference] IS NOT NULL");
             b.HasIndex(x => x.PaymentCode).IsUnique();
             b.HasIndex(x => new { x.VenueId, x.Status, x.PaidAt });
 

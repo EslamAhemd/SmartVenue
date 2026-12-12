@@ -1,4 +1,3 @@
-﻿
 @using SmartVenue.Business.Enums
 @model SmartVenue.Business.DTOs.Booking.BookingDto
 
@@ -6,105 +5,126 @@
     ViewData["Title"] = "Checkout";
 }
 
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-7">
-            <div class="card shadow-sm">
-                <div class="card-header">
-                    <h3 class="mb-0">Complete Your Booking</h3>
-                </div>
-
-                <div class="card-body">
-                    @if (TempData["PaymentError"] != null)
-                    {
-                        <div class="alert alert-danger">
-                            @TempData["PaymentError"]
-                        </div>
-                    }
-
-                    <h5>Booking Summary</h5>
-
-                    <dl class="row mt-3">
-                        <dt class="col-sm-5">Booking Code</dt>
-                        <dd class="col-sm-7">@Model.BookingCode</dd>
-
-                        <dt class="col-sm-5">Venue</dt>
-                        <dd class="col-sm-7">@Model.VenueName</dd>
-
-                        <dt class="col-sm-5">Total Guests</dt>
-                        <dd class="col-sm-7">@Model.TotalPeople</dd>
-
-                        <dt class="col-sm-5">Total Amount</dt>
-                        <dd class="col-sm-7">
-                            <strong>@Model.TotalAmount.ToString("N2") EGP</strong>
-                        </dd>
-
-                        <dt class="col-sm-5">Booking Status</dt>
-                        <dd class="col-sm-7">
-                            <span class="badge bg-warning text-dark">
-                                @Model.Status
-                            </span>
-                        </dd>
-
-                        @if (Model.HoldExpiresAt.HasValue)
-                        {
-                            <dt class="col-sm-5">Hold Expires At</dt>
-                            <dd class="col-sm-7">
-                                @Model.HoldExpiresAt.Value.ToLocalTime()
-                                    .ToString("yyyy-MM-dd hh:mm tt")
-                            </dd>
-                        }
-                    </dl>
-
-                    <hr />
-
-                    <h5 class="mb-3">Select Payment Method</h5>
-
-                    <form asp-controller="Payment"
-                          asp-action="Create"
-                          method="post">
-
-                        <input type="hidden"
-                               name="BookingId"
-                               value="@Model.BookingId" />
-
-                        <div class="form-check mb-3">
-                            <input class="form-check-input"
-                                   type="radio"
-                                   name="Method"
-                                   id="simulated"
-                                   value="@((int)PaymentMethod.Simulated)"
-                                   checked />
-
-                            <label class="form-check-label" for="simulated">
-                                Simulated Payment
-                                <small class="d-block text-muted">
-                                    Test payment flow.
-                                </small>
-                            </label>
-                        </div>
-
-                        <div class="form-check mb-4">
-                            <input class="form-check-input"
-                                   type="radio"
-                                   name="Method"
-                                   id="cash"
-                                   value="@((int)PaymentMethod.Cash)" />
-
-                            <label class="form-check-label" for="cash">
-                                Cash Payment
-                                <small class="d-block text-muted">
-                                    Payment must be confirmed by authorized venue staff.
-                                </small>
-                            </label>
-                        </div>
-
-                        <button type="submit" class="btn btn-primary w-100">
-                            Continue to Payment
-                        </button>
-                    </form>
-                </div>
+<main class="min-h-[calc(100vh-8rem)] bg-[#F6F7FB] px-4 py-10 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-5xl">
+        <div class="mb-8">
+            <a asp-controller="Booking" asp-action="Details" asp-route-id="@Model.BookingId"
+               class="inline-flex items-center gap-2 text-sm font-semibold text-[#475569] transition hover:text-[#3341C4]">
+                <i data-lucide="arrow-left" class="h-4 w-4"></i>
+                Back to booking
+            </a>
+            <div class="mt-5">
+                <span class="inline-flex items-center gap-2 rounded-full bg-[#E8EAFB] px-3 py-1 text-xs font-bold text-[#3341C4]">
+                    <i data-lucide="shield-check" class="h-3.5 w-3.5"></i>
+                    Secure checkout
+                </span>
+                <h1 class="mt-3 text-3xl font-bold tracking-tight text-[#0F172A]">Complete your booking</h1>
+                <p class="mt-2 text-sm text-[#475569]">Choose how you want to pay. Online payment is confirmed after Paymob verifies it.</p>
             </div>
         </div>
+
+        @if (TempData["PaymentError"] != null)
+        {
+            <div role="alert" class="mb-6 flex items-start gap-3 rounded-[12px] border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                <i data-lucide="circle-alert" class="mt-0.5 h-5 w-5 shrink-0"></i>
+                <span>@TempData["PaymentError"]</span>
+            </div>
+        }
+
+        <div class="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+            <section class="overflow-hidden rounded-[12px] border border-[#E2E8F0] bg-white shadow-sm">
+                <div class="border-b border-[#E2E8F0] bg-white px-6 py-5 sm:px-7">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#64748B]">Booking summary</p>
+                            <h2 class="mt-2 text-lg font-bold text-[#0F172A]">@Model.VenueName</h2>
+                        </div>
+                        <span class="inline-flex shrink-0 items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
+                            <span class="h-2 w-2 rounded-full bg-amber-500"></span>
+                            @Model.Status
+                        </span>
+                    </div>
+                </div>
+
+                <dl class="divide-y divide-[#E2E8F0] px-6 sm:px-7">
+                    <div class="flex items-center justify-between gap-4 py-4">
+                        <dt class="text-sm text-[#64748B]">Booking code</dt>
+                        <dd class="font-mono text-sm font-bold text-[#3341C4]">@Model.BookingCode</dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 py-4">
+                        <dt class="text-sm text-[#64748B]">Guests</dt>
+                        <dd class="text-sm font-semibold text-[#0F172A]">@Model.TotalPeople</dd>
+                    </div>
+                    @if (Model.HoldExpiresAt.HasValue)
+                    {
+                        <div class="flex items-center justify-between gap-4 py-4">
+                            <dt class="text-sm text-[#64748B]">Payment hold expires</dt>
+                            <dd class="text-right text-sm font-semibold text-[#0F172A]">@Model.HoldExpiresAt.Value.ToLocalTime().ToString("MMM d, yyyy · h:mm tt")</dd>
+                        </div>
+                    }
+                </dl>
+
+                <div class="mx-6 mb-6 mt-2 rounded-[12px] border border-[#E2E8F0] bg-[#F6F7FB] p-5 sm:mx-7">
+                    <div class="flex items-center justify-between gap-4">
+                        <div>
+                            <p class="text-sm font-semibold text-[#475569]">Total due</p>
+                            <p class="mt-1 text-xs text-[#64748B]">Charged in Egyptian pounds</p>
+                        </div>
+                        <p class="text-2xl font-extrabold text-[#3341C4]">@Model.TotalAmount.ToString("N2") <span class="text-sm font-bold text-[#475569]">EGP</span></p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="rounded-[12px] border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-7">
+                <h2 class="text-lg font-bold text-[#0F172A]">Payment method</h2>
+                <p class="mt-1 text-sm text-[#64748B]">Select one option to continue.</p>
+
+                <form asp-controller="Payment" asp-action="Create" method="post" class="mt-6 space-y-3">
+                    <input type="hidden" name="BookingId" value="@Model.BookingId" />
+
+                    <label for="online" class="flex cursor-pointer items-start gap-3 rounded-[12px] border-2 border-[#3341C4] bg-[#E8EAFB]/50 p-4 transition hover:bg-[#E8EAFB]">
+                        <input class="mt-1 h-4 w-4 accent-[#3341C4]" type="radio" name="Method" id="online" value="@((int)PaymentMethod.Online)" checked />
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-white text-[#3341C4]">
+                            <i data-lucide="credit-card" class="h-5 w-5"></i>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="flex flex-wrap items-center gap-2 text-sm font-bold text-[#0F172A]">Pay online <span class="rounded-full bg-[#D5F5EF] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-[#0F766E]">Paymob</span></span>
+                            <span class="mt-1 block text-xs leading-5 text-[#475569]">Continue to Paymob's secure checkout for cards and supported wallets.</span>
+                        </span>
+                    </label>
+
+                    <label for="cash" class="flex cursor-pointer items-start gap-3 rounded-[12px] border border-[#E2E8F0] bg-white p-4 transition hover:border-[#3341C4] hover:bg-[#F6F7FB]">
+                        <input class="mt-1 h-4 w-4 accent-[#3341C4]" type="radio" name="Method" id="cash" value="@((int)PaymentMethod.Cash)" />
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#F6F7FB] text-[#475569]">
+                            <i data-lucide="banknote" class="h-5 w-5"></i>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm font-bold text-[#0F172A]">Cash at the venue</span>
+                            <span class="mt-1 block text-xs leading-5 text-[#475569]">Venue staff must confirm receipt of cash.</span>
+                        </span>
+                    </label>
+
+                    <label for="simulated" class="flex cursor-pointer items-start gap-3 rounded-[12px] border border-[#E2E8F0] bg-white p-4 transition hover:border-[#3341C4] hover:bg-[#F6F7FB]">
+                        <input class="mt-1 h-4 w-4 accent-[#3341C4]" type="radio" name="Method" id="simulated" value="@((int)PaymentMethod.Simulated)" />
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#F6F7FB] text-[#475569]">
+                            <i data-lucide="flask-conical" class="h-5 w-5"></i>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm font-bold text-[#0F172A]">Test payment</span>
+                            <span class="mt-1 block text-xs leading-5 text-[#475569]">Use the existing simulated payment flow for development.</span>
+                        </span>
+                    </label>
+
+                    <button type="submit" class="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-[12px] bg-[#3341C4] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#232F9A] focus:outline-none focus:ring-4 focus:ring-[#3341C4]/20">
+                        Continue to payment
+                        <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                    </button>
+                    <p class="flex items-center justify-center gap-1.5 pt-1 text-center text-[11px] text-[#64748B]">
+                        <i data-lucide="lock-keyhole" class="h-3.5 w-3.5"></i>
+                        Your payment details are handled by the selected provider.
+                    </p>
+                </form>
+            </section>
+        </div>
     </div>
-</div>
+</main>

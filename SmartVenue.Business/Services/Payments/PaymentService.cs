@@ -1,5 +1,9 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using BookingEntity = SmartVenue.Business.Entities.BookingEntities.Booking;
 
 using SmartVenue.Business.DTOs.Payments;
@@ -34,6 +38,8 @@ namespace SmartVenue.Business.Services.Payments
         private readonly IVenueCatalogService _venueCatalog;
         private readonly IAuditService _audit;
         private readonly Lazy<IWaitingListService> _waitingList;
+        private readonly IPaymentGateway _paymentGateway;
+        private readonly ILogger<PaymentService>? _logger;
 
         public PaymentService(
              IAppDbContext context,
@@ -44,7 +50,9 @@ namespace SmartVenue.Business.Services.Payments
              IVenueEmployeeService employees,
              IVenueCatalogService venueCatalog,
              IAuditService audit,
-             Lazy<IWaitingListService> waitingList)
+             Lazy<IWaitingListService> waitingList,
+             IPaymentGateway paymentGateway,
+             ILogger<PaymentService>? logger = null)
         {
             _context = context;
             _currentUser = currentUser;
@@ -55,6 +63,8 @@ namespace SmartVenue.Business.Services.Payments
             _venueCatalog = venueCatalog;
             _audit = audit;
             _waitingList = waitingList;
+            _paymentGateway = paymentGateway;
+            _logger = logger;
         }
 
         // =====================================================
@@ -89,6 +99,7 @@ namespace SmartVenue.Business.Services.Payments
                 await _context.Database.BeginTransactionAsync();
 
             var holdExpiredCommitted = false;
+            var paymentTransactionCommitted = false;
 
             try
             {
@@ -152,6 +163,7 @@ namespace SmartVenue.Business.Services.Payments
                     {
                         await _context.SaveChangesAsync();
                         await transaction.CommitAsync();
+                        paymentTransactionCommitted = true;
                         holdExpiredCommitted = true;
                         await TriggerWaitingListAsync(booking.SessionOccurrenceId);
 
@@ -221,6 +233,12 @@ namespace SmartVenue.Business.Services.Payments
                 if (existingPayment != null)
                 {
                     await transaction.CommitAsync();
+                    paymentTransactionCommitted = true;
+                    if (existingPayment.Method == PaymentMethod.Online &&
+                        existingPayment.Status == PaymentStatus.Pending)
+                    {
+                        await EnsureCheckoutSessionAsync(existingPayment, customerId);
+                    }
                     return MapToDto(existingPayment);
                 }
 
@@ -250,15 +268,576 @@ namespace SmartVenue.Business.Services.Payments
 
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
+                paymentTransactionCommitted = true;
+
+                if (payment.Method == PaymentMethod.Online)
+                    await EnsureCheckoutSessionAsync(payment, customerId);
 
                 return MapToDto(payment);
             }
             catch
             {
-                if (!holdExpiredCommitted)
+                if (!holdExpiredCommitted && !paymentTransactionCommitted)
                     await transaction.RollbackAsync();
                 throw;
             }
+        }
+
+        private async Task EnsureCheckoutSessionAsync(PaymentTransaction payment, int customerId)
+        {
+            if (!string.IsNullOrWhiteSpace(payment.CheckoutUrl))
+                return;
+
+            var customer = await _userManager.FindByIdAsync(customerId.ToString());
+            if (customer == null || string.IsNullOrWhiteSpace(customer.Email) ||
+                string.IsNullOrWhiteSpace(customer.PhoneNumber))
+            {
+                payment.Status = PaymentStatus.Failed;
+                payment.FailureReason = "A customer email and phone number are required for online payment.";
+                payment.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+                throw new InvalidOperationException(payment.FailureReason);
+            }
+
+            try
+            {
+                var nameParts = customer.FullName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                var session = await _paymentGateway.CreateCheckoutAsync(new CreateCheckoutRequestDto
+                {
+                    PaymentId = payment.Id,
+                    PaymentCode = payment.PaymentCode,
+                    Amount = payment.Amount,
+                    Currency = payment.Currency,
+                    Description = $"SmartVenue payment {payment.PaymentCode}",
+                    CustomerFirstName = nameParts.FirstOrDefault() ?? "Customer",
+                    CustomerLastName = nameParts.Length > 1 ? nameParts[1] : "SmartVenue",
+                    CustomerEmail = customer.Email,
+                    CustomerPhoneNumber = customer.PhoneNumber
+                });
+
+                payment.GatewayName = "Paymob";
+                payment.ExternalReference = session.ExternalReference;
+                payment.CheckoutUrl = session.CheckoutUrl;
+                payment.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                payment.Status = PaymentStatus.Failed;
+                payment.FailureReason = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
+                payment.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+                throw;
+            }
+        }
+
+        public async Task<RefundDto> RefundPaymentAsync(
+            int paymentTransactionId,
+            decimal amount,
+            string? reason,
+            string policyApplied)
+        {
+            var userId = _currentUser.UserId
+                ?? throw new UnauthorizedAccessException("You must be logged in to request a refund.");
+            if (amount <= 0 || decimal.Round(amount, 2) != amount)
+                throw new InvalidOperationException("Refund amount must be positive and have at most two decimal places.");
+
+            Refund refund;
+            var ownsTransaction = _context.Database.CurrentTransaction == null;
+            Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction = null;
+            if (ownsTransaction)
+                transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            try
+            {
+                var payment = await _context.PaymentTransactions
+                    .Include(p => p.Refunds)
+                    .FirstOrDefaultAsync(p => p.Id == paymentTransactionId);
+                if (payment == null)
+                    throw new InvalidOperationException("Payment not found.");
+
+                var user = await _userManager.FindByIdAsync(userId.ToString());
+                var isAdmin = user != null && await _userManager.IsInRoleAsync(user, AppRoles.PlatformAdmin);
+                var ownerId = await _venueCatalog.GetVenueOwnerIdAsync(payment.VenueId);
+                if (!isAdmin && payment.CustomerId != userId && ownerId != userId)
+                    throw new UnauthorizedAccessException("You are not allowed to refund this payment.");
+                if (payment.Method != PaymentMethod.Online ||
+                    (payment.Status != PaymentStatus.Paid && payment.Status != PaymentStatus.PartiallyRefunded))
+                    throw new InvalidOperationException("Only paid online payments can be refunded through the gateway.");
+
+                var reservedRefunds = payment.Refunds
+                    .Where(r => r.Status != RefundStatus.Failed && r.Status != RefundStatus.Cancelled)
+                    .Sum(r => r.Amount);
+                if (reservedRefunds + amount > payment.Amount)
+                    throw new InvalidOperationException("The total refunds cannot exceed the original payment amount.");
+
+                refund = new Refund
+                {
+                    RefundCode = $"REF-{Guid.NewGuid():N}",
+                    PaymentTransactionId = payment.Id,
+                    BookingId = payment.BookingId,
+                    CustomerSubscriptionId = payment.CustomerSubscriptionId,
+                    Amount = amount,
+                    Currency = payment.Currency,
+                    Status = RefundStatus.Pending,
+                    Reason = reason,
+                    PolicyApplied = string.IsNullOrWhiteSpace(policyApplied) ? "{}" : policyApplied,
+                    RequestedByUserId = userId,
+                    CreatedAt = DateTime.UtcNow,
+                    CreatedBy = userId
+                };
+                await _context.Refunds.AddAsync(refund);
+                payment.UpdatedAt = DateTime.UtcNow; // Touch RowVersion while holding the payment row lock.
+                await _context.SaveChangesAsync();
+                await _audit.CreateAuditLogAsync(new CreateAuditLogDto
+                {
+                    Action = AuditActions.RefundRequested,
+                    EntityType = nameof(Refund),
+                    EntityId = refund.Id.ToString(),
+                    VenueId = payment.VenueId,
+                    NewValues = new { refund.RefundCode, refund.PaymentTransactionId, refund.Amount, refund.PolicyApplied },
+                    ActorUserId = userId
+                });
+                if (ownsTransaction)
+                    await transaction!.CommitAsync();
+            }
+            catch
+            {
+                if (ownsTransaction && transaction != null)
+                    await transaction.RollbackAsync();
+                throw;
+            }
+            finally
+            {
+                if (transaction != null)
+                    await transaction.DisposeAsync();
+            }
+
+            // The caller may be cancelling a booking/subscription inside its own
+            // transaction. In that case the gateway is called after that transaction commits.
+            if (ownsTransaction)
+                await ProcessRefundAsync(refund.Id);
+            return MapToDto(await _context.Refunds.FirstAsync(r => r.Id == refund.Id));
+        }
+
+        public async Task<List<RefundDto>> GetRefundsAsync(int? paymentTransactionId = null)
+        {
+            var userId = _currentUser.UserId
+                ?? throw new UnauthorizedAccessException("You must be logged in to view refunds.");
+            var user = await _userManager.FindByIdAsync(userId.ToString());
+            var isAdmin = user != null && await _userManager.IsInRoleAsync(user, AppRoles.PlatformAdmin);
+            var query = _context.Refunds
+                .AsNoTracking()
+                .Include(r => r.PaymentTransaction)
+                .AsQueryable();
+            if (paymentTransactionId.HasValue)
+                query = query.Where(r => r.PaymentTransactionId == paymentTransactionId.Value);
+            if (!isAdmin)
+            {
+                var ownedVenueIds = await _venueCatalog.GetOwnedVenueIdsAsync(userId);
+                query = query.Where(r => r.PaymentTransaction.CustomerId == userId ||
+                                         ownedVenueIds.Contains(r.PaymentTransaction.VenueId));
+            }
+            return (await query.OrderByDescending(r => r.CreatedAt).ToListAsync())
+                .Select(MapToDto).ToList();
+        }
+
+        public async Task<bool> RetryRefundAsync(int refundId)
+        {
+            var userId = _currentUser.UserId;
+            var refund = await _context.Refunds.FirstOrDefaultAsync(r => r.Id == refundId);
+            if (refund == null)
+                return false;
+            if (refund.Status != RefundStatus.Failed && refund.Status != RefundStatus.Pending)
+                return false;
+            var firstAttempt = refund.Status == RefundStatus.Pending &&
+                               string.IsNullOrWhiteSpace(refund.ExternalReference) &&
+                               string.IsNullOrWhiteSpace(refund.FailureReason);
+            if (userId.HasValue)
+            {
+                var user = await _userManager.FindByIdAsync(userId.Value.ToString());
+                var isAdmin = user != null && await _userManager.IsInRoleAsync(user, AppRoles.PlatformAdmin);
+                if (!isAdmin && !(firstAttempt && refund.RequestedByUserId == userId.Value))
+                    throw new UnauthorizedAccessException("Only a platform administrator can retry a failed refund.");
+            }
+            // A known Paymob refund reference means the provider is still processing it;
+            // wait for its signed callback instead of creating a second refund.
+            if (!string.IsNullOrWhiteSpace(refund.ExternalReference) &&
+                string.IsNullOrWhiteSpace(refund.FailureReason))
+                return false;
+            if (!firstAttempt && refund.UpdatedAt.HasValue && refund.UpdatedAt.Value > DateTime.UtcNow.AddMinutes(-1))
+                return false;
+
+            refund.Status = RefundStatus.Pending;
+            refund.FailureReason = null;
+            refund.ProcessedAt = null;
+            refund.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            if (userId.HasValue)
+            {
+                await _audit.CreateAuditLogAsync(new CreateAuditLogDto
+                {
+                    Action = AuditActions.RefundRetried,
+                    EntityType = nameof(Refund),
+                    EntityId = refund.Id.ToString(),
+                    VenueId = await _context.PaymentTransactions
+                        .Where(p => p.Id == refund.PaymentTransactionId)
+                        .Select(p => (int?)p.VenueId)
+                        .FirstOrDefaultAsync(),
+                    NewValues = new { refund.RefundCode, refund.Amount },
+                    ActorUserId = userId.Value
+                });
+            }
+            await ProcessRefundAsync(refund.Id);
+            return true;
+        }
+
+        private async Task ProcessRefundAsync(int refundId)
+        {
+            var refund = await _context.Refunds
+                .Include(r => r.PaymentTransaction)
+                .FirstAsync(r => r.Id == refundId);
+            var providerTransactionId = await _context.PaymentWebhookEvents
+                .AsNoTracking()
+                .Where(e => e.PaymentTransactionId == refund.PaymentTransactionId &&
+                            e.Provider == "Paymob" && e.EventType == "transaction.success" &&
+                            e.Status == WebhookEventStatus.Processed)
+                .OrderByDescending(e => e.ReceivedAt)
+                .Select(e => e.EventId)
+                .FirstOrDefaultAsync();
+            providerTransactionId = providerTransactionId?.Split(':')[0];
+            if (string.IsNullOrWhiteSpace(providerTransactionId))
+            {
+                refund.Status = RefundStatus.Failed;
+                refund.FailureReason = "The successful Paymob transaction reference was not found.";
+                refund.ProcessedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+                return;
+            }
+
+            refund.Status = RefundStatus.Processing;
+            await _context.SaveChangesAsync();
+            GatewayRefundResultDto result;
+            try
+            {
+                result = await _paymentGateway.RefundAsync(new GatewayRefundRequestDto
+                {
+                    ProviderTransactionId = providerTransactionId,
+                    Amount = refund.Amount,
+                    Currency = refund.Currency
+                });
+            }
+            catch (Exception ex)
+            {
+                result = new GatewayRefundResultDto { Succeeded = false, FailureReason = ex.Message };
+            }
+
+            refund.ExternalReference = result.ProviderRefundId;
+            refund.Status = result.Succeeded
+                ? RefundStatus.Succeeded
+                : RefundStatus.Pending;
+            refund.FailureReason = result.Succeeded || result.Pending ? null : result.FailureReason;
+            refund.ProcessedAt = result.Succeeded || !result.Pending ? DateTime.UtcNow : null;
+            refund.UpdatedAt = DateTime.UtcNow;
+            var payment = refund.PaymentTransaction;
+            var succeededTotal = await _context.Refunds
+                .Where(r => r.PaymentTransactionId == payment.Id && r.Status == RefundStatus.Succeeded)
+                .SumAsync(r => (decimal?)r.Amount) ?? 0m;
+            if (result.Succeeded)
+                succeededTotal += refund.Amount;
+            if (succeededTotal >= payment.Amount)
+                payment.Status = PaymentStatus.Refunded;
+            else if (succeededTotal > 0)
+                payment.Status = PaymentStatus.PartiallyRefunded;
+            payment.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            await _audit.CreateAuditLogAsync(new CreateAuditLogDto
+            {
+                Action = AuditActions.RefundProcessed,
+                EntityType = nameof(Refund),
+                EntityId = refund.Id.ToString(),
+                VenueId = payment.VenueId,
+                NewValues = new { refund.RefundCode, refund.Status, refund.ExternalReference, refund.FailureReason }
+            });
+            if (payment.CustomerId.HasValue)
+            {
+                try
+                {
+                    await _notificationService.SendNotificationAsync(new SendNotificationDto
+                    {
+                        UserId = payment.CustomerId.Value,
+                        Type = result.Succeeded ? NotificationType.RefundProcessed : NotificationType.RefundFailed,
+                        Title = result.Succeeded ? "Refund processed" : "Refund needs attention",
+                        Message = result.Succeeded
+                            ? $"Refund {refund.RefundCode} for {refund.Amount:N2} {refund.Currency} was processed."
+                            : $"Refund {refund.RefundCode} could not be processed yet. It will be retried.",
+                        RelatedEntityType = nameof(Refund),
+                        RelatedEntityId = refund.Id
+                    });
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogWarning(ex, "Refund notification failed for refund {RefundId}.", refund.Id);
+                }
+            }
+        }
+
+        private static RefundDto MapToDto(Refund refund) => new()
+        {
+            Id = refund.Id,
+            RefundCode = refund.RefundCode,
+            PaymentTransactionId = refund.PaymentTransactionId,
+            BookingId = refund.BookingId,
+            CustomerSubscriptionId = refund.CustomerSubscriptionId,
+            Amount = refund.Amount,
+            Currency = refund.Currency,
+            Status = refund.Status,
+            Reason = refund.Reason,
+            PolicyApplied = refund.PolicyApplied,
+            CreatedAt = refund.CreatedAt,
+            ProcessedAt = refund.ProcessedAt,
+            FailureReason = refund.FailureReason
+        };
+
+        public async Task<bool> HandleGatewayWebhookAsync(JsonElement payload, string signature)
+        {
+            if (!await _paymentGateway.VerifyWebhookAsync(payload, signature))
+                return false;
+
+            if (!payload.TryGetProperty("obj", out var obj) ||
+                !obj.TryGetProperty("order", out var order) ||
+                !order.TryGetProperty("id", out var orderIdElement) ||
+                !obj.TryGetProperty("id", out var transactionIdElement) ||
+                !obj.TryGetProperty("amount_cents", out var amountElement) ||
+                !obj.TryGetProperty("currency", out var currencyElement) ||
+                !obj.TryGetProperty("success", out var successElement))
+                return false;
+
+            var externalReference = orderIdElement.ToString();
+            var providerTransactionId = transactionIdElement.ToString();
+            var amountText = amountElement.ToString();
+            var currency = currencyElement.GetString();
+            var success = successElement.ValueKind == JsonValueKind.True;
+            var pending = obj.TryGetProperty("pending", out var pendingElement) &&
+                          pendingElement.ValueKind == JsonValueKind.True;
+            var isRefundCallback =
+                (obj.TryGetProperty("is_refund", out var isRefundElement) && isRefundElement.ValueKind == JsonValueKind.True) ||
+                (obj.TryGetProperty("has_parent_transaction", out var hasParentElement) && hasParentElement.ValueKind == JsonValueKind.True);
+            var eventId = $"{providerTransactionId}:{success}:{pending}:{isRefundCallback}";
+
+            if (!long.TryParse(amountText, out var amountCents) || amountCents <= 0 ||
+                string.IsNullOrWhiteSpace(externalReference) ||
+                string.IsNullOrWhiteSpace(providerTransactionId))
+                return false;
+
+            var existingEvent = await _context.PaymentWebhookEvents
+                .AsNoTracking()
+                .AnyAsync(e => e.Provider == "Paymob" && e.EventId == eventId);
+            if (existingEvent)
+                return true;
+
+            var payment = await _context.PaymentTransactions
+                .FirstOrDefaultAsync(p => p.ExternalReference == externalReference &&
+                                          p.Method == PaymentMethod.Online);
+            if (isRefundCallback)
+            {
+                return await HandlePaymobRefundWebhookAsync(
+                    payload, obj, payment, providerTransactionId, amountCents, currency, success, pending, eventId);
+            }
+
+            var rawPayload = Encoding.UTF8.GetBytes(payload.GetRawText());
+            var webhookEvent = new PaymentWebhookEvent
+            {
+                Provider = "Paymob",
+                EventId = eventId,
+                EventType = success ? "transaction.success" : "transaction.failed",
+                PayloadHash = Convert.ToHexString(SHA256.HashData(rawPayload)).ToLowerInvariant(),
+                Status = payment == null ? WebhookEventStatus.Ignored : WebhookEventStatus.Received,
+                PaymentTransactionId = payment?.Id,
+                ReceivedAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow
+            };
+            await _context.PaymentWebhookEvents.AddAsync(webhookEvent);
+            await _context.SaveChangesAsync();
+
+            if (payment == null)
+                return true;
+
+            if (payment.Amount * 100m != amountCents ||
+                !string.Equals(payment.Currency, currency, StringComparison.OrdinalIgnoreCase))
+            {
+                webhookEvent.Status = WebhookEventStatus.Failed;
+                await _context.SaveChangesAsync();
+                await _audit.CreateAuditLogAsync(new CreateAuditLogDto
+                {
+                    Action = AuditActions.PaymentWebhookRejected,
+                    EntityType = nameof(PaymentWebhookEvent),
+                    EntityId = webhookEvent.Id.ToString(),
+                    VenueId = payment.VenueId,
+                    NewValues = new { webhookEvent.Provider, webhookEvent.EventType, Reason = "Amount or currency mismatch." }
+                });
+                return false;
+            }
+
+            if (pending)
+            {
+                webhookEvent.Status = WebhookEventStatus.Ignored;
+                webhookEvent.ProcessedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+                return true;
+            }
+
+            if (success)
+            {
+                var confirmed = await ConfirmPaymentCoreAsync(payment.Id, null, true);
+                if (!confirmed)
+                {
+                    webhookEvent.Status = WebhookEventStatus.Failed;
+                    await _context.SaveChangesAsync();
+                    return false;
+                }
+            }
+            else if (payment.Status == PaymentStatus.Pending)
+            {
+                payment.Status = PaymentStatus.Failed;
+                payment.FailureReason = "Paymob reported that the payment failed.";
+                payment.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+                if (payment.CustomerId.HasValue)
+                {
+                    try
+                    {
+                        await _notificationService.SendNotificationAsync(new SendNotificationDto
+                        {
+                            UserId = payment.CustomerId.Value,
+                            Type = NotificationType.PaymentFailed,
+                            Title = "Payment failed",
+                            Message = $"Payment {payment.PaymentCode} was not completed. You can try again while your booking hold is active.",
+                            RelatedEntityType = nameof(PaymentTransaction),
+                            RelatedEntityId = payment.Id
+                        });
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger?.LogWarning(ex, "Payment failure notification failed for payment {PaymentId}.", payment.Id);
+                    }
+                }
+            }
+
+            webhookEvent.Status = WebhookEventStatus.Processed;
+            webhookEvent.ProcessedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
+        private async Task<bool> HandlePaymobRefundWebhookAsync(
+            JsonElement payload,
+            JsonElement callback,
+            PaymentTransaction? payment,
+            string providerTransactionId,
+            long amountCents,
+            string? currency,
+            bool success,
+            bool pending,
+            string eventId)
+        {
+            var refundEvent = new PaymentWebhookEvent
+            {
+                Provider = "Paymob",
+                EventId = eventId,
+                EventType = success ? "refund.success" : "refund.failed",
+                PayloadHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload.GetRawText()))).ToLowerInvariant(),
+                Status = payment == null ? WebhookEventStatus.Ignored : WebhookEventStatus.Received,
+                PaymentTransactionId = payment?.Id,
+                ReceivedAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow
+            };
+            if (await _context.PaymentWebhookEvents.AsNoTracking()
+                    .AnyAsync(e => e.Provider == "Paymob" && e.EventId == eventId))
+                return true;
+
+            await _context.PaymentWebhookEvents.AddAsync(refundEvent);
+            await _context.SaveChangesAsync();
+            if (payment == null)
+                return true;
+
+            if (!callback.TryGetProperty("parent_transaction", out var parentElement) ||
+                parentElement.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+            {
+                refundEvent.Status = WebhookEventStatus.Failed;
+                await _context.SaveChangesAsync();
+                return false;
+            }
+
+            var parentTransactionId = parentElement.ToString();
+            var originalPaymentExists = await _context.PaymentWebhookEvents
+                .AsNoTracking()
+                .AnyAsync(e => e.PaymentTransactionId == payment.Id &&
+                               e.Provider == "Paymob" &&
+                               e.EventType == "transaction.success" &&
+                               e.Status == WebhookEventStatus.Processed &&
+                               e.EventId.StartsWith(parentTransactionId + ":"));
+            var refund = await _context.Refunds
+                .FirstOrDefaultAsync(r => r.PaymentTransactionId == payment.Id &&
+                                          r.ExternalReference == providerTransactionId);
+            if (!originalPaymentExists || refund == null ||
+                refund.Amount * 100m != amountCents ||
+                !string.Equals(refund.Currency, currency, StringComparison.OrdinalIgnoreCase))
+            {
+                refundEvent.Status = WebhookEventStatus.Failed;
+                await _context.SaveChangesAsync();
+                await _audit.CreateAuditLogAsync(new CreateAuditLogDto
+                {
+                    Action = AuditActions.PaymentWebhookRejected,
+                    EntityType = nameof(PaymentWebhookEvent),
+                    EntityId = refundEvent.Id.ToString(),
+                    VenueId = payment.VenueId,
+                    NewValues = new { refundEvent.Provider, refundEvent.EventType, Reason = "Refund callback did not match a pending refund." }
+                });
+                return false;
+            }
+
+            if (pending)
+            {
+                refund.Status = RefundStatus.Pending;
+                refund.UpdatedAt = DateTime.UtcNow;
+                refundEvent.Status = WebhookEventStatus.Ignored;
+            }
+            else if (success)
+            {
+                refund.Status = RefundStatus.Succeeded;
+                refund.FailureReason = null;
+                refund.ProcessedAt = DateTime.UtcNow;
+                refund.UpdatedAt = DateTime.UtcNow;
+                refundEvent.Status = WebhookEventStatus.Processed;
+            }
+            else
+            {
+                refund.Status = RefundStatus.Pending;
+                refund.FailureReason = "Paymob reported that the refund is not complete yet.";
+                refund.ProcessedAt = DateTime.UtcNow;
+                refund.UpdatedAt = DateTime.UtcNow;
+                refundEvent.Status = WebhookEventStatus.Processed;
+            }
+            refundEvent.ProcessedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            var succeededTotal = await _context.Refunds
+                .Where(r => r.PaymentTransactionId == payment.Id && r.Status == RefundStatus.Succeeded)
+                .SumAsync(r => (decimal?)r.Amount) ?? 0m;
+            payment.Status = succeededTotal >= payment.Amount
+                ? PaymentStatus.Refunded
+                : succeededTotal > 0 ? PaymentStatus.PartiallyRefunded : PaymentStatus.Paid;
+            payment.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            await _audit.CreateAuditLogAsync(new CreateAuditLogDto
+            {
+                Action = AuditActions.RefundProcessed,
+                EntityType = nameof(Refund),
+                EntityId = refund.Id.ToString(),
+                VenueId = payment.VenueId,
+                NewValues = new { refund.RefundCode, refund.Status, refund.ExternalReference, refund.FailureReason }
+            });
+            return true;
         }
 
         // =====================================================
@@ -272,6 +851,12 @@ namespace SmartVenue.Business.Services.Payments
             if (!currentUserId.HasValue)
                 throw new UnauthorizedAccessException(
                     "You must be logged in.");
+
+            return await ConfirmPaymentCoreAsync(paymentId, currentUserId.Value, false);
+        }
+
+        private async Task<bool> ConfirmPaymentCoreAsync(int paymentId, int? actorUserId, bool gatewayConfirmed)
+        {
 
             int? occurrenceToProcess = null;
             int? notifyCustomerId = null;
@@ -302,11 +887,15 @@ namespace SmartVenue.Business.Services.Payments
                         throw new InvalidOperationException(
                             "Payment not found.");
 
+                    if (payment.Method == PaymentMethod.Online && !gatewayConfirmed)
+                        throw new InvalidOperationException(
+                            "Online payments are confirmed only by the verified Paymob callback.");
+
                     // Simulated payment can only be confirmed
                     // by the customer who created it.
 
-                    if (payment.Method == PaymentMethod.Simulated &&
-                        payment.CustomerId != currentUserId.Value)
+                    if (!gatewayConfirmed && payment.Method == PaymentMethod.Simulated &&
+                        payment.CustomerId != actorUserId)
                     {
                         throw new UnauthorizedAccessException(
                             "Only the payment owner can confirm simulated payment.");
@@ -316,11 +905,11 @@ namespace SmartVenue.Business.Services.Payments
                     // CanConfirmCashPayments (or CanRegisterWalkIn for Walk-in) or a PlatformAdmin.
                     // This is checked here in the Service, not only in the Controller.
 
-                    if (payment.Method == PaymentMethod.Cash)
+                    if (!gatewayConfirmed && payment.Method == PaymentMethod.Cash)
                     {
                         await EnsureCashPaymentPermissionAsync(
                             payment,
-                            currentUserId.Value);
+                            actorUserId!.Value);
                     }
 
                     // Idempotency: never process a paid transaction twice.
@@ -350,7 +939,7 @@ namespace SmartVenue.Business.Services.Payments
                         var freed = await BookingHoldExpiry.ExpireStaleHoldsAsync(
                             _context,
                             booking.SessionOccurrenceId,
-                            currentUserId.Value,
+                            actorUserId,
                             now);
 
                         if (booking.Status != BookingStatus.Pending ||
@@ -381,7 +970,7 @@ namespace SmartVenue.Business.Services.Payments
 
                         booking.Status = BookingStatus.Confirmed;
                         booking.UpdatedAt = now;
-                        booking.UpdatedBy = currentUserId;
+                        booking.UpdatedBy = actorUserId;
 
                         booking.StatusHistory.Add(
                             new BookingStatusHistory
@@ -389,11 +978,11 @@ namespace SmartVenue.Business.Services.Payments
                                 BookingId = booking.Id,
                                 FromStatus = previousStatus,
                                 ToStatus = BookingStatus.Confirmed,
-                                ChangedByUserId = currentUserId.Value,
+                        ChangedByUserId = actorUserId,
                                 Reason = "Payment confirmed.",
                                 ChangedAt = now,
                                 CreatedAt = now,
-                                CreatedBy = currentUserId
+                                CreatedBy = actorUserId
                             });
                     }
 
@@ -452,6 +1041,8 @@ namespace SmartVenue.Business.Services.Payments
                         }
 
                         subscription.Status = SubscriptionStatus.Active;
+                        notifyCustomerId = payment.CustomerId;
+                        notifyMessage = $"Your subscription {plan.Name} is active.";
                     }
                     else
                     {
@@ -465,9 +1056,9 @@ namespace SmartVenue.Business.Services.Payments
 
                     payment.Status = PaymentStatus.Paid;
                     payment.PaidAt = now;
-                    payment.ConfirmedByUserId = currentUserId.Value;
+                    payment.ConfirmedByUserId = gatewayConfirmed ? null : actorUserId;
                     payment.UpdatedAt = now;
-                    payment.UpdatedBy = currentUserId;
+                    payment.UpdatedBy = gatewayConfirmed ? null : actorUserId;
 
                     await _context.SaveChangesAsync();
 
@@ -492,7 +1083,7 @@ namespace SmartVenue.Business.Services.Payments
                     }
 
                     // AuditLog: confirming a cash payment is a sensitive operation (V2 list).
-                    if (payment.Method == PaymentMethod.Cash)
+                    if (!gatewayConfirmed && payment.Method == PaymentMethod.Cash)
                     {
                         await _audit.CreateAuditLogAsync(new CreateAuditLogDto
                         {
@@ -507,7 +1098,20 @@ namespace SmartVenue.Business.Services.Payments
                                 payment.BookingId,
                                 payment.CustomerSubscriptionId
                             },
-                            ActorUserId = currentUserId.Value
+                            ActorUserId = actorUserId!.Value
+                        });
+                    }
+
+                    if (gatewayConfirmed)
+                    {
+                        await _audit.CreateAuditLogAsync(new CreateAuditLogDto
+                        {
+                            Action = AuditActions.OnlinePaymentConfirmed,
+                            EntityType = nameof(PaymentTransaction),
+                            EntityId = payment.Id.ToString(),
+                            VenueId = payment.VenueId,
+                            NewValues = new { payment.PaymentCode, payment.Amount, payment.GatewayName },
+                            ActorUserId = null
                         });
                     }
 
@@ -682,6 +1286,86 @@ namespace SmartVenue.Business.Services.Payments
         // MAP ENTITY TO DTO
         // =====================================================
 
+        public async Task<List<RevenueSeriesDto>> GetRevenueSeriesAsync(
+            int venueId,
+            DateTime fromUtc,
+            DateTime toUtc,
+            bool groupByMonth = false)
+        {
+            var currentUserId = _currentUser.UserId;
+
+            if (!currentUserId.HasValue)
+                throw new UnauthorizedAccessException(
+                    "You must be logged in to view venue revenue.");
+
+            if (fromUtc >= toUtc)
+                throw new ArgumentException(
+                    "The end of the revenue period must be later than its start.",
+                    nameof(toUtc));
+
+            var ownerId = await _venueCatalog.GetVenueOwnerIdAsync(venueId);
+
+            if (ownerId != currentUserId.Value)
+                throw new UnauthorizedAccessException(
+                    "You are not authorized to view revenue for this venue.");
+
+            // The requested range is [fromUtc, toUtc); dates are treated as UTC.
+            var paidPayments = await _context.PaymentTransactions
+                .AsNoTracking()
+                .Where(p =>
+                    p.VenueId == venueId &&
+                    (p.Status == PaymentStatus.Paid || p.Status == PaymentStatus.PartiallyRefunded) &&
+                    p.PaidAt.HasValue &&
+                    p.PaidAt.Value >= fromUtc &&
+                    p.PaidAt.Value < toUtc)
+                .Select(p => new
+                {
+                    PaidAt = p.PaidAt!.Value,
+                    p.Amount,
+                    RefundedAmount = p.Refunds
+                        .Where(r => r.Status == RefundStatus.Succeeded)
+                        .Sum(r => (decimal?)r.Amount) ?? 0m
+                })
+                .ToListAsync();
+
+            DateTime PeriodStart(DateTime value)
+            {
+                var start = groupByMonth
+                    ? new DateTime(value.Year, value.Month, 1)
+                    : value.Date;
+                return DateTime.SpecifyKind(start, DateTimeKind.Utc);
+            }
+
+            var totalsByPeriod = paidPayments
+                .GroupBy(p => PeriodStart(p.PaidAt))
+                .ToDictionary(
+                    group => group.Key,
+                    group => new
+                    {
+                        Revenue = group.Sum(p => Math.Max(0m, p.Amount - p.RefundedAmount)),
+                        Count = group.Count()
+                    });
+
+            var series = new List<RevenueSeriesDto>();
+            var periodStart = PeriodStart(fromUtc);
+
+            while (periodStart < toUtc)
+            {
+                totalsByPeriod.TryGetValue(periodStart, out var totals);
+                series.Add(new RevenueSeriesDto
+                {
+                    PeriodStartUtc = periodStart,
+                    TotalRevenue = totals?.Revenue ?? 0m,
+                    TotalPaidTransactions = totals?.Count ?? 0
+                });
+
+                periodStart = groupByMonth
+                    ? periodStart.AddMonths(1)
+                    : periodStart.AddDays(1);
+            }
+
+            return series;
+        }
         public async Task<RevenueDto> GetRevenueAsync(
             int venueId,
             DateTime? from = null,
@@ -703,7 +1387,7 @@ namespace SmartVenue.Business.Services.Payments
                 .AsNoTracking()
                 .Where(p =>
                     p.VenueId == venueId &&
-                    p.Status == PaymentStatus.Paid &&
+                    (p.Status == PaymentStatus.Paid || p.Status == PaymentStatus.PartiallyRefunded) &&
                     p.PaidAt.HasValue);
 
             if (from.HasValue)
@@ -712,15 +1396,25 @@ namespace SmartVenue.Business.Services.Payments
             if (to.HasValue)
                 paid = paid.Where(p => p.PaidAt <= to.Value);
 
-            var rows = await paid
+            var payments = await paid
+                .Select(p => new
+                {
+                    p.Method,
+                    p.Amount,
+                    RefundedAmount = p.Refunds
+                        .Where(r => r.Status == RefundStatus.Succeeded)
+                        .Sum(r => (decimal?)r.Amount) ?? 0m
+                })
+                .ToListAsync();
+            var rows = payments
                 .GroupBy(p => p.Method)
                 .Select(g => new
                 {
                     Method = g.Key,
-                    Total = g.Sum(p => p.Amount),
+                    Total = g.Sum(p => Math.Max(0m, p.Amount - p.RefundedAmount)),
                     Count = g.Count()
                 })
-                .ToListAsync();
+                .ToList();
 
             return new RevenueDto
             {
@@ -749,7 +1443,8 @@ namespace SmartVenue.Business.Services.Payments
                 Status = payment.Status,
 
                 CreatedAt = payment.CreatedAt,
-                PaidAt = payment.PaidAt
+                PaidAt = payment.PaidAt,
+                CheckoutUrl = payment.CheckoutUrl
             };
         }
     }

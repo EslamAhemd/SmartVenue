@@ -4,11 +4,16 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using System.Text.Json;
+using SmartVenue.Business.DTOs.Payments;
 using SmartVenue.Business.DTOs.Subscriptions;
 using SmartVenue.Business.Entities.Subscriptions;
 using SmartVenue.Business.Enums;
 using SmartVenue.Business.Interfaces;
 using SmartVenue.Business.Interfaces.Subscriptions;
+using SmartVenue.Business.Interfaces.Payments;
+using SmartVenue.Business.Interfaces.Venues;
 
 namespace SmartVenue.Business.Services.Subscriptions
 {
@@ -16,13 +21,22 @@ namespace SmartVenue.Business.Services.Subscriptions
     {
         private readonly IAppDbContext _context;
         private readonly ICurrentUserService _currentUser;
+        private readonly IVenueCatalogService _venueCatalog;
+        private readonly Lazy<IPaymentService> _paymentService;
+        private readonly ILogger<SubscriptionService>? _logger;
 
         public SubscriptionService(
             IAppDbContext context,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            IVenueCatalogService venueCatalog,
+            Lazy<IPaymentService> paymentService,
+            ILogger<SubscriptionService>? logger = null)
         {
             _context = context;
             _currentUser = currentUser;
+            _venueCatalog = venueCatalog;
+            _paymentService = paymentService;
+            _logger = logger;
         }
 
         // ==========================================
@@ -485,6 +499,8 @@ namespace SmartVenue.Business.Services.Subscriptions
             var customerId = GetCurrentUserId();
 
             var subscription = await _context.CustomerSubscriptions
+                .Include(s => s.Visits)
+                .Include(s => s.Payments)
                 .FirstOrDefaultAsync(s =>
                     s.Id == subscriptionId &&
                     s.CustomerId == customerId);
@@ -498,10 +514,69 @@ namespace SmartVenue.Business.Services.Subscriptions
                 return false;
             }
 
-            subscription.Status = SubscriptionStatus.Cancelled;
-            subscription.CancelledAt = DateTime.UtcNow;
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            int? refundIdToProcess = null;
+            try
+            {
+                if (!subscription.Visits.Any())
+                {
+                    var policy = await _venueCatalog.GetVenuePolicyAsync(subscription.VenueId);
+                    var payment = subscription.Payments
+                        .Where(p => (p.Status == PaymentStatus.Paid || p.Status == PaymentStatus.PartiallyRefunded) &&
+                                    p.Method == PaymentMethod.Online)
+                        .OrderByDescending(p => p.PaidAt)
+                        .FirstOrDefault();
+                    if (policy != null && payment != null)
+                    {
+                        var refundPercent = policy.RefundPolicyType switch
+                        {
+                            RefundPolicyType.Full => 100m,
+                            RefundPolicyType.Tiered => Math.Clamp(policy.PartialRefundPercent ?? 0m, 0m, 100m),
+                            _ => 0m
+                        };
+                        var amount = decimal.Round(payment.Amount * refundPercent / 100m, 2);
+                        if (amount > 0)
+                        {
+                            var refund = await _paymentService.Value.RefundPaymentAsync(
+                                payment.Id,
+                                amount,
+                                "Unused subscription cancelled by customer.",
+                                JsonSerializer.Serialize(new
+                                {
+                                    policy.RefundPolicyType,
+                                    policy.FullRefundCutoffMinutes,
+                                    policy.PartialRefundPercent,
+                                    refundPercent,
+                                    NoVisitsRecorded = true,
+                                    CalculatedAtUtc = DateTime.UtcNow
+                                }));
+                            refundIdToProcess = refund.Id;
+                        }
+                    }
+                }
 
-            await _context.SaveChangesAsync();
+                subscription.Status = SubscriptionStatus.Cancelled;
+                subscription.CancelledAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+
+            if (refundIdToProcess.HasValue)
+            {
+                try
+                {
+                    await _paymentService.Value.RetryRefundAsync(refundIdToProcess.Value);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogError(ex, "Refund processing failed after subscription {SubscriptionId} was cancelled.", subscriptionId);
+                }
+            }
 
             return true;
         }

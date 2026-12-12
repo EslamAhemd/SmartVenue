@@ -64,6 +64,8 @@ namespace SmartVenue.DataAccess.Context
         public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
         public DbSet<CustomerSubscription> CustomerSubscriptions => Set<CustomerSubscription>();
         public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
+        public DbSet<Refund> Refunds => Set<Refund>();
+        public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
 
         public DbSet<OccupancyAdjustment> OccupancyAdjustments => Set<OccupancyAdjustment>();
 

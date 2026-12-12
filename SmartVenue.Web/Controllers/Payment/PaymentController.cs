@@ -75,6 +75,10 @@ namespace SmartVenue.Web.Controllers.Payment
                 TempData["PaymentSuccess"] =
                     $"Payment {payment.PaymentCode} was created successfully.";
 
+                if (payment.Method == SmartVenue.Business.Enums.PaymentMethod.Online &&
+                    !string.IsNullOrWhiteSpace(payment.CheckoutUrl))
+                    return Redirect(payment.CheckoutUrl);
+
                 return RedirectToAction(nameof(Details), new { id = payment.Id });
             }
             catch (InvalidOperationException ex)

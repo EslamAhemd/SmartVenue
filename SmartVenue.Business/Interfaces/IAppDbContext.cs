@@ -53,6 +53,8 @@ namespace SmartVenue.Business.Interfaces
         DbSet<SubscriptionPlan> SubscriptionPlans { get; }
         DbSet<CustomerSubscription> CustomerSubscriptions { get; }
         DbSet<PaymentTransaction> PaymentTransactions { get; }
+        DbSet<Refund> Refunds { get; }
+        DbSet<PaymentWebhookEvent> PaymentWebhookEvents { get; }
 
         DbSet<OccupancyAdjustment> OccupancyAdjustments { get; }
 

@@ -24,5 +24,7 @@ namespace SmartVenue.Business.DTOs.Payments
         public DateTime CreatedAt { get; set; }
 
         public DateTime? PaidAt { get; set; }
+
+        public string? CheckoutUrl { get; set; }
     }
 }

@@ -22,5 +22,10 @@ namespace SmartVenue.Business.DTOs.Venue
 
         public bool AllowReviews { get; set; } = true;
         public bool ShowPublicOccupancy { get; set; } = true;
+
+        // V3 refund policy contract (implemented by Member 1 in VenuePolicy).
+        public SmartVenue.Business.Enums.RefundPolicyType RefundPolicyType { get; set; }
+        public int? FullRefundCutoffMinutes { get; set; }
+        public decimal? PartialRefundPercent { get; set; }
     }
 }
