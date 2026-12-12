@@ -53,6 +53,7 @@ namespace SmartVenue.DataAccess.Context
         public DbSet<VenueEmployee> VenueEmployees => Set<VenueEmployee>();
 
         public DbSet<Notification> Notifications => Set<Notification>();
+        public DbSet<NotificationDelivery> NotificationDeliveries => Set<NotificationDelivery>(); // V3
 
         // ---- V2 ----
         public DbSet<AuditLog> AuditLogs => Set<AuditLog>();

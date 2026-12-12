@@ -44,7 +44,7 @@ namespace SmartVenue.Business.Interfaces
         DbSet<VenueEmployee> VenueEmployees { get; }
 
         DbSet<Notification> Notifications { get; }
-
+        DbSet<NotificationDelivery> NotificationDeliveries { get; }  // V3
         // ---- V2 ----
         DbSet<VenueOperatingHour> VenueOperatingHours { get; }
         DbSet<VenueExternalBookingLink> VenueExternalBookingLinks { get; }
