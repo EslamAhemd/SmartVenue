@@ -36,6 +36,7 @@ using SmartVenue.DataAccess.Seed;
 using SmartVenue.DataAccess.Email;
 using SmartVenue.Web.Extensions;
 using SmartVenue.Web.Services;
+using SmartVenue.Web.Services.Background; // V3
 
 namespace SmartVenue.Web
 {
@@ -127,6 +128,11 @@ namespace SmartVenue.Web
             builder.Services.AddScoped<IVisitService, VisitService>();
             // ---- Occupancy (sum of open visits + manual adjustment) ----
             builder.Services.AddScoped<IOccupancyService, OccupancyService>();
+
+            // ---- Background workers ----
+            builder.Services.AddHostedService<EmailDispatchWorker>();
+            builder.Services.AddHostedService<MaintenanceWorker>();
+
 
             builder.Services.AddAuthorization(options =>
             {
