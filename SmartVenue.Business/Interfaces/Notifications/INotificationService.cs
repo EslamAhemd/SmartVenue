@@ -15,5 +15,10 @@ namespace SmartVenue.Business.Interfaces.Notifications
 
         Task<bool> MarkNotificationAsReadAsync(
             int notificationId);
+
+        Task DispatchPendingDeliveriesAsync(); // V3
+
+        Task<List<NotificationDeliveryDto>> GetFailedDeliveriesAsync(); // V3
+
     }
 }

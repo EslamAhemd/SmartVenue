@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="11.0.1" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
 	  <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

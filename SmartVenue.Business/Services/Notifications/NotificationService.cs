@@ -1,25 +1,38 @@
-﻿using SmartVenue.Business.DTOs.Notifications;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using SmartVenue.Business.Common;
+using SmartVenue.Business.DTOs.Notifications;
 using SmartVenue.Business.Entities.Notifications;
+using SmartVenue.Business.Enums;
 using SmartVenue.Business.Interfaces;
-using Microsoft.EntityFrameworkCore;
+using SmartVenue.Business.Interfaces.Notifications;
 using System;
 using System.Collections.Generic;
 using System.Text;
-using SmartVenue.Business.Interfaces.Notifications;
 
 namespace SmartVenue.Business.Services.Notifications
 {
     public class NotificationService : INotificationService
     {
+        private const int BatchSize = 20; //V3
+        private const int MaxAttempts = 5;  //V3
+
         private readonly IAppDbContext _context;
         private readonly ICurrentUserService _currentUser;
+        // V3
+        private readonly IEmailSender _emailSender;
+        private readonly EmailSettings _emailSettings;
 
         public NotificationService(
             IAppDbContext context,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            IEmailSender emailSender,
+            IOptions<EmailSettings> emailOptions)
         {
             _context = context;
             _currentUser = currentUser;
+            _emailSender = emailSender;
+            _emailSettings = emailOptions.Value;
         }
 
         public async Task SendNotificationAsync(
@@ -39,6 +52,29 @@ namespace SmartVenue.Business.Services.Notifications
             };
 
             _context.Notifications.Add(notification);
+
+            var email = await _context.ApplicationUsers
+                .AsNoTracking()
+                .Where(u => u.Id == dto.UserId)
+                .Select(u => u.Email)
+                .FirstOrDefaultAsync();
+
+            if (!string.IsNullOrWhiteSpace(email))
+            {
+                _context.NotificationDeliveries.Add(new NotificationDelivery
+                {
+                    Notification = notification,
+                    UserId = dto.UserId,
+                    Channel = NotificationChannel.Email,
+                    ToAddress = email,
+                    Subject = $"SmartVenue - {dto.Title}",
+                    Body = EmailTemplates.BuildBody(dto.Title, dto.Message, BuildLink(dto)),
+                    TemplateKey = EmailTemplates.GetKey(dto.Type),
+                    Status = DeliveryStatus.Pending,
+                    NextAttemptAt = DateTime.UtcNow
+                });
+            }
+
             await _context.SaveChangesAsync();
         }
 
@@ -86,6 +122,112 @@ namespace SmartVenue.Business.Services.Notifications
             }
 
             return true;
+        }
+
+
+        public async Task DispatchPendingDeliveriesAsync()
+        {
+            var now = DateTime.UtcNow;
+
+            var due = await _context.NotificationDeliveries
+                .Where(d => d.Channel == NotificationChannel.Email &&
+                            (d.Status == DeliveryStatus.Pending ||
+                             d.Status == DeliveryStatus.Failed) &&
+                            (d.NextAttemptAt == null || d.NextAttemptAt <= now))
+                .OrderBy(d => d.CreatedAt)
+                .Take(BatchSize)
+                .ToListAsync();
+
+            foreach (var delivery in due)
+            {
+                delivery.AttemptCount++;
+
+                try
+                {
+                    await _emailSender.SendAsync(new EmailMessageDto
+                    {
+                        ToAddress = delivery.ToAddress,
+                        Subject = delivery.Subject,
+                        Body = delivery.Body
+                    });
+
+                    delivery.Status = DeliveryStatus.Sent;
+                    delivery.SentAt = DateTime.UtcNow;
+                    delivery.NextAttemptAt = null;
+                    delivery.LastError = null;
+                }
+                catch (Exception ex)
+                {
+                    delivery.LastError = Truncate(ex.Message, 1000);
+
+                    if (delivery.AttemptCount >= MaxAttempts)
+                    {
+                        delivery.Status = DeliveryStatus.Abandoned;
+                        delivery.NextAttemptAt = null;
+                    }
+                    else
+                    {
+                        delivery.Status = DeliveryStatus.Failed;
+                        delivery.NextAttemptAt = DateTime.UtcNow.AddMinutes(
+                            Math.Pow(2, delivery.AttemptCount));
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+            }
+        }
+        // Send email V3 
+        public async Task<List<NotificationDeliveryDto>> GetFailedDeliveriesAsync()
+        {
+            return await _context.NotificationDeliveries
+                .AsNoTracking()
+                .Where(d => d.Status == DeliveryStatus.Failed ||
+                            d.Status == DeliveryStatus.Abandoned)
+                .OrderByDescending(d => d.CreatedAt)
+                .Select(d => new NotificationDeliveryDto
+                {
+                    Id = d.Id,
+                    NotificationId = d.NotificationId,
+                    UserId = d.UserId,
+                    Channel = d.Channel.ToString(),
+                    ToAddress = d.ToAddress,
+                    Subject = d.Subject,
+                    TemplateKey = d.TemplateKey,
+                    Status = d.Status.ToString(),
+                    AttemptCount = d.AttemptCount,
+                    NextAttemptAt = d.NextAttemptAt,
+                    LastError = d.LastError,
+                    CreatedAt = d.CreatedAt,
+                    SentAt = d.SentAt
+                })
+                .ToListAsync();
+        }
+        // ---------------- helpers ----------------
+
+        // Link to the page not the row of Qr
+        private string? BuildLink(SendNotificationDto dto)
+        {
+            var baseUrl = _emailSettings.PublicBaseUrl?.TrimEnd('/');
+
+            if (string.IsNullOrWhiteSpace(baseUrl))
+                return null;
+
+            var path = dto.RelatedEntityType switch
+            {
+                "Booking" when dto.RelatedEntityId.HasValue =>
+                    $"/Booking/Details/{dto.RelatedEntityId}",
+                "SupportTicket" when dto.RelatedEntityId.HasValue =>
+                    $"/Support/Details/{dto.RelatedEntityId}",
+                "WaitingListEntry" => "/WaitingList",
+                _ => "/Notification"
+            };
+
+            return baseUrl + path;
+        }
+
+        private static string Truncate(string text, int max)
+        {
+            return text.Length <= max ? text : text[..max];
         }
     }
 }
