@@ -370,6 +370,40 @@ namespace SmartVenue.Business.Services.WaitingList
             await ProcessAvailableCapacityAsync(entry.SessionOccurrenceId);
         }
 
+        public async Task ExpireAllStaleOffersAsync()
+        {
+            var now = DateTime.UtcNow;
+
+            var staleIds = await _context.WaitingListEntries
+                .AsNoTracking()
+                .Where(e => e.Status == WaitingListStatus.Notified &&
+                            e.OfferExpiresAt != null &&
+                            e.OfferExpiresAt <= now)
+                .OrderBy(e => e.OfferExpiresAt)
+                .Select(e => e.Id)
+                .Take(50)
+                .ToListAsync();
+
+            var errors = new List<Exception>();
+
+            foreach (var id in staleIds)
+            {
+                try
+                {
+                    await ExpireWaitingListOfferAsync(id);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(ex);
+                }
+            }
+
+            if (errors.Count > 0)
+                throw new AggregateException(
+                    "Some waiting list offers could not be expired.", errors);
+        }
+
+
         // ---------------- helpers ----------------
 
         private int RequireUserId()

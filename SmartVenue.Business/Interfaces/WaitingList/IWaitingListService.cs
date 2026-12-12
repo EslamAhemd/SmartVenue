@@ -13,5 +13,6 @@ namespace SmartVenue.Business.Interfaces.WaitingList
         Task<WaitingListEntryDto> SendWaitingListOfferAsync(int entryId);
         Task<WaitingListEntryDto> AcceptWaitingListOfferAsync(int entryId);
         Task ExpireWaitingListOfferAsync(int entryId);
+        Task ExpireAllStaleOffersAsync(); // V3
     }
 }
