@@ -1,4 +1,7 @@
-﻿using SmartVenue.Business.DTOs.VenueEmployee;
+﻿
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using SmartVenue.Business.DTOs.VenueEmployee;
 
 namespace SmartVenue.Business.Interfaces.Venues
 {
@@ -7,8 +10,10 @@ namespace SmartVenue.Business.Interfaces.Venues
     {
         Task<VenueEmployeeDto> AddVenueEmployeeAsync(CreateVenueEmployeeDto dto);
 
+        // Get all employees for a specific venue
         Task<List<VenueEmployeeDto>> GetVenueEmployeesAsync(int venueId);
 
+        // Get employee details
         Task<VenueEmployeeDto?> GetEmployeeByIdAsync(int employeeId);
 
         Task<VenueEmployeeDto?> UpdateVenueEmployeeAsync(

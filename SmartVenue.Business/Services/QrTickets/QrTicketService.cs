@@ -130,25 +130,67 @@ namespace SmartVenue.Business.Services.QrTickets
             int userId)
         {
             var existingTicket = await _context.QrTickets
-                .AnyAsync(t => t.BookingId == bookingId);
+                .AnyAsync(t => t.BookingId == booking.Id);
 
             if (existingTicket)
                 throw new InvalidOperationException(
                     "A QR Ticket already exists for this booking.");
 
+            var tokenHash = GenerateTokenHash(token);
             var now = DateTime.UtcNow;
             var token = GenerateSecureToken();
 
-            var ticket = new QrTicket
+            // Validate subscription status.
+            if (subscription.Status != SubscriptionStatus.Active)
+                throw new InvalidOperationException(
+                    "QR Ticket can only be generated for active subscriptions.");
+
+            // Validate subscription start date.
+            if (!subscription.StartsAt.HasValue ||
+                subscription.StartsAt.Value > now)
             {
-                BookingId = bookingId,
-                VenueId = venueId,
-                TicketType = source == BookingSource.WalkIn
+                throw new InvalidOperationException(
+                    "Subscription has not started yet.");
+            }
+
+            // Validate subscription expiry date.
+            if (subscription.ExpiresAt.HasValue &&
+                subscription.ExpiresAt.Value <= now)
+            {
+                throw new InvalidOperationException(
+                    "Subscription has expired.");
+            }
+
+            // Validate remaining uses.
+            if (subscription.RemainingUses.HasValue &&
+                subscription.RemainingUses.Value <= 0)
+            {
+                throw new InvalidOperationException(
+                    "Subscription has no remaining uses.");
+            }
+
+            // Prevent duplicate QR tickets.
+            var existingTicket = await _context.QrTickets
+                .AnyAsync(t =>
+                    t.CustomerSubscriptionId == subscriptionId);
+
+            if (existingTicket)
+                throw new InvalidOperationException(
+                    "A QR Ticket already exists for this subscription.");
+
+            var token = GenerateSecureToken();
+
+            var ticket = new QrTicket
+                BookingId = booking.Id,
+                VenueId = booking.VenueId,
+                TicketType = booking.Source == BookingSource.WalkIn
                     ? TicketType.WalkIn
                     : TicketType.Booking,
                 TicketCodeHash = GenerateTokenHash(token),
+                TicketCodeHash = tokenHash,
                 Status = TicketStatus.Active,
                 IssuedAt = now,
+                ExpiresAt = subscription.ExpiresAt,
                 CreatedAt = now,
                 CreatedBy = userId
             };
@@ -159,7 +201,7 @@ namespace SmartVenue.Business.Services.QrTickets
             return new QrTicketDto
             {
                 Id = ticket.Id,
-                BookingId = ticket.BookingId,
+                CustomerSubscriptionId = ticket.CustomerSubscriptionId,
                 Token = token,
                 Status = ticket.Status.ToString(),
                 IssuedAt = ticket.IssuedAt,
@@ -283,11 +325,41 @@ namespace SmartVenue.Business.Services.QrTickets
 
             var now = DateTime.UtcNow;
 
-            if (ticket.ExpiresAt.HasValue &&
                 ticket.ExpiresAt.Value <= now)
             {
                 return false;
             }
+
+            // Validate subscription ticket.
+            if (ticket.TicketType == TicketType.Subscription)
+            {
+                var subscription = ticket.CustomerSubscription;
+
+                if (subscription == null)
+                    return false;
+
+                if (subscription.Status != SubscriptionStatus.Active)
+                    return false;
+
+                if (!subscription.StartsAt.HasValue ||
+                    subscription.StartsAt.Value > now)
+                {
+                    return false;
+                }
+
+                if (subscription.ExpiresAt.HasValue &&
+                    subscription.ExpiresAt.Value <= now)
+                {
+                    return false;
+                }
+
+                if (subscription.RemainingUses.HasValue &&
+                    subscription.RemainingUses.Value <= 0)
+                {
+                    return false;
+                }
+            }
+                return false;
 
             // Validate subscription ticket.
             if (ticket.TicketType == TicketType.Subscription)
@@ -469,13 +541,28 @@ namespace SmartVenue.Business.Services.QrTickets
             return true;
         }
 
-        // Owner (implicit) or an active employee with CanRegisterWalkIn.
-        private Task<bool> CanManageWalkInTicketAsync(
+        // Check whether current user is venue owner or authorized employee.
+        private async Task<bool> CanManageWalkInTicketAsync(
             int userId,
             int venueId)
         {
-            return _employees.HasPermissionAsync(
-                userId, venueId, "CanRegisterWalkIn");
+            var venue = await _context.Venues
+                .AsNoTracking()
+                .FirstOrDefaultAsync(v => v.Id == venueId);
+
+            if (venue == null)
+                return false;
+
+            if (venue.OwnerId == userId)
+                return true;
+
+            return await _context.VenueEmployees
+                .AsNoTracking()
+                .AnyAsync(e =>
+                    e.UserId == userId &&
+                    e.VenueId == venueId &&
+                    e.IsActive &&
+                    e.CanRegisterWalkIn);
         }
 
         // Generate secure random token.
@@ -488,8 +575,8 @@ namespace SmartVenue.Business.Services.QrTickets
                 .Replace("/", "_")
                 .TrimEnd('=');
         }
-
         // Hash QR Token.
+        // Hash QR Token
         private static string GenerateTokenHash(string token)
         {
             var bytes = Encoding.UTF8.GetBytes(token);

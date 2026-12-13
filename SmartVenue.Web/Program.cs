@@ -21,6 +21,11 @@ using SmartVenue.Business.Interfaces.Visits;
 using SmartVenue.Business.Interfaces.WaitingList;
 using SmartVenue.Business.Services.Administration;
 using SmartVenue.Business.Services.Booking;
+using SmartVenue.Business.Interfaces.Subscriptions;
+using SmartVenue.Business.Interfaces.Occupancy;
+
+
+
 using SmartVenue.Business.Services.Identity;
 using SmartVenue.Business.Services.Notifications;
 using SmartVenue.Business.Services.Support;
@@ -29,6 +34,8 @@ using SmartVenue.Business.Services.QrTickets;
 using SmartVenue.Business.Common;
 using SmartVenue.Business.Services.Venues;
 using SmartVenue.Business.Services.Visits;
+using SmartVenue.Business.Services.Subscriptions;
+using SmartVenue.Business.Services.Occupancy;
 
 using SmartVenue.Business.Services.WaitingList;
 using SmartVenue.DataAccess.Context;
@@ -38,6 +45,7 @@ using SmartVenue.Web.Extensions;
 using SmartVenue.Web.Services;
 using SmartVenue.Web.Services.Payments;
 using SmartVenue.Web.Services.Background; // V3
+using SmartVenue.Web.Hubs;
 
 namespace SmartVenue.Web
 {
@@ -92,12 +100,20 @@ namespace SmartVenue.Web
             builder.Services.AddVenueServices();
             builder.Services.AddScoped<IPlatformDashboardService, PlatformDashboardService>();
             builder.Services.AddScoped<IVenueEmployeeService, VenueEmployeeService>();
+            builder.Services.AddScoped<IVenueEmployeeService, VenueEmployeeService>();
+
+            builder.Services.AddScoped<IWalkInService, WalkInService>();
 
             builder.Services.AddScoped<IWalkInService, WalkInService>();
 
             // Modules that call each other (Booking <-> WaitingList, Venues <-> Booking/Payments/Access)
             // inject Lazy<IService>; this registration resolves it from the container on first use.
             builder.Services.AddTransient(typeof(Lazy<>), typeof(LazyServiceResolver<>));
+
+            builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
+
+            builder.Services.AddScoped<IOccupancyService, OccupancyService>();
+            builder.Services.AddScoped<IOccupancyNotifier, OccupancyNotifier>();
 
             // ---- Administration (V2 / Member 5) ----
             builder.Services.AddScoped<IAuditService, AuditService>();
@@ -139,6 +155,8 @@ namespace SmartVenue.Web
             builder.Services.AddHostedService<EmailDispatchWorker>();
             builder.Services.AddHostedService<MaintenanceWorker>();
 
+            // ---- Occupancy Adjustments ----
+            builder.Services.AddScoped<IOccupancyAdjustmentService, OccupancyAdjustmentService>();
 
             builder.Services.AddAuthorization(options =>
             {
@@ -150,6 +168,8 @@ namespace SmartVenue.Web
             });
 
             builder.Services.AddControllersWithViews();
+
+            builder.Services.AddSignalR();
 
             var app = builder.Build();
 
@@ -166,6 +186,8 @@ namespace SmartVenue.Web
             app.UseAuthorization();
 
             app.MapStaticAssets();
+
+            app.MapHub<OccupancyHub>("/hubs/occupancy");
 
             app.MapControllerRoute(
                 name: "default",

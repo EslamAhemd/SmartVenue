@@ -12,8 +12,13 @@ using SmartVenue.DataAccess.Context;
 namespace SmartVenue.DataAccess.Migrations
 {
     [DbContext(typeof(SmartVenueDbContext))]
+<<<<<<<< HEAD:SmartVenue.DataAccess/Migrations/20261207130306_intiate-v2.Designer.cs
     [Migration("20261207130306_intiate-v2")]
     partial class intiatev2
+========
+    [Migration("20261203204825_Initial")]
+    partial class Initial
+>>>>>>>> Version_3_Member3:SmartVenue.DataAccess/Migrations/20261203204825_Initial.Designer.cs
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -523,11 +528,14 @@ namespace SmartVenue.DataAccess.Migrations
                     b.Property<bool>("CanAdjustOccupancy")
                         .HasColumnType("bit");
 
+<<<<<<<< HEAD:SmartVenue.DataAccess/Migrations/20261207130306_intiate-v2.Designer.cs
                     b.Property<bool>("CanConfirmCashPayments")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+========
+>>>>>>>> Version_3_Member3:SmartVenue.DataAccess/Migrations/20261203204825_Initial.Designer.cs
                     b.Property<bool>("CanRegisterWalkIn")
                         .HasColumnType("bit");
 

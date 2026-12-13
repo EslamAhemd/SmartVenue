@@ -6,7 +6,11 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace SmartVenue.DataAccess.Migrations
 {
     /// <inheritdoc />
+<<<<<<<< HEAD:SmartVenue.DataAccess/Migrations/20261207130306_intiate-v2.cs
     public partial class intiatev2 : Migration
+========
+    public partial class Initial : Migration
+>>>>>>>> Version_3_Member3:SmartVenue.DataAccess/Migrations/20261203204825_Initial.cs
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

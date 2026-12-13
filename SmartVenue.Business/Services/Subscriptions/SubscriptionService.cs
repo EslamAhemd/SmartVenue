@@ -406,6 +406,7 @@ namespace SmartVenue.Business.Services.Subscriptions
             var now = DateTime.UtcNow;
 
             var subscription = await _context.CustomerSubscriptions
+                .AsNoTracking()
                 .Include(s => s.Plan)
                 .FirstOrDefaultAsync(s =>
                     s.Id == subscriptionId &&
@@ -467,32 +468,41 @@ namespace SmartVenue.Business.Services.Subscriptions
                 return false;
             }
 
+            // Monthly subscriptions do not consume visits.
             if (subscription.Plan.PlanType == SubscriptionPlanType.Monthly)
                 return true;
 
-            if (!subscription.RemainingUses.HasValue ||
-                subscription.RemainingUses.Value <= 0)
+            // VisitPack subscriptions consume one use per successful check-in.
+            if (subscription.Plan.PlanType == SubscriptionPlanType.VisitPack)
             {
+                if (!subscription.RemainingUses.HasValue ||
+                    subscription.RemainingUses.Value <= 0)
+                {
                 subscription.Status = SubscriptionStatus.Exhausted;
                 await _context.SaveChangesAsync();
-                return false;
-            }
+                    return false;
+                }
 
-            subscription.RemainingUses--;
+                subscription.RemainingUses--;
 
-            if (subscription.RemainingUses == 0)
-                subscription.Status = SubscriptionStatus.Exhausted;
+                if (subscription.RemainingUses == 0)
+                {
+                    subscription.Status = SubscriptionStatus.Exhausted;
+                }
 
-            try
-            {
-                await _context.SaveChangesAsync();
-                return true;
-            }
-            catch (DbUpdateConcurrencyException)
-            {
+                try
+                {
+                    await _context.SaveChangesAsync();
+                    return true;
+                }
+                catch (DbUpdateConcurrencyException)
+                {
                 _context.ChangeTracker.Clear();
-                return false;
+                    return false;
+                }
             }
+
+            return false;
         }
         public async Task<bool> CancelSubscriptionAsync(int subscriptionId)
         {
@@ -542,7 +552,7 @@ namespace SmartVenue.Business.Services.Subscriptions
                                 amount,
                                 "Unused subscription cancelled by customer.",
                                 JsonSerializer.Serialize(new
-                                {
+            {
                                     policy.RefundPolicyType,
                                     policy.FullRefundCutoffMinutes,
                                     policy.PartialRefundPercent,
@@ -553,7 +563,7 @@ namespace SmartVenue.Business.Services.Subscriptions
                             refundIdToProcess = refund.Id;
                         }
                     }
-                }
+            }
 
                 subscription.Status = SubscriptionStatus.Cancelled;
                 subscription.CancelledAt = DateTime.UtcNow;
@@ -573,13 +583,17 @@ namespace SmartVenue.Business.Services.Subscriptions
                     await _paymentService.Value.RetryRefundAsync(refundIdToProcess.Value);
                 }
                 catch (Exception ex)
-                {
+            {
                     _logger?.LogError(ex, "Refund processing failed after subscription {SubscriptionId} was cancelled.", subscriptionId);
                 }
             }
 
-            return true;
+                    return true;
         }
 
+                default:
+                    return false;
+            }
+        }
     }
 }

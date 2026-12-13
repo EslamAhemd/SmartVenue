@@ -10,7 +10,7 @@ using SmartVenue.Business.Enums;
 using SmartVenue.Business.Interfaces;
 using SmartVenue.Business.Interfaces.Visits;
 using SmartVenue.Business.Interfaces.Subscriptions;
-using SmartVenue.Business.Interfaces.Venues;
+using SmartVenue.Business.Interfaces.Occupancy;
 
 namespace SmartVenue.Business.Services.Visits
 {
@@ -19,18 +19,18 @@ namespace SmartVenue.Business.Services.Visits
         private readonly IAppDbContext _db;
         private readonly ICurrentUserService _currentUser;
         private readonly ISubscriptionService _subscriptionService;
-        private readonly IVenueEmployeeService _employees;
+        private readonly IOccupancyNotifier _occupancyNotifier;
 
         public VisitService(
             IAppDbContext db,
             ICurrentUserService currentUser,
             ISubscriptionService subscriptionService,
-            IVenueEmployeeService employees)
+            IOccupancyNotifier occupancyNotifier)
         {
             _db = db;
             _currentUser = currentUser;
             _subscriptionService = subscriptionService;
-            _employees = employees;
+            _occupancyNotifier = occupancyNotifier;
         }
 
         // ---------------- CHECK IN ----------------
@@ -52,7 +52,6 @@ namespace SmartVenue.Business.Services.Visits
             await using var transaction =
                 await _db.Database.BeginTransactionAsync();
 
-            // Identify the venue before acquiring its lock.
             var ticketLookup = await _db.QrTickets
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.TicketCodeHash == tokenHash);
@@ -60,17 +59,11 @@ namespace SmartVenue.Business.Services.Visits
             if (ticketLookup == null)
                 throw new InvalidOperationException("Invalid QR ticket.");
 
-            // The permission is checked INSIDE the Service (hiding buttons is not security):
-            // the venue owner, or an active employee with CanScanTickets
-            // (the Walk-in clerk may also check in the guest he has just registered).
-            await EnsureCanScanAsync(userId, ticketLookup.VenueId, dto.EntryMethod);
-
             await LockVenueAsync(ticketLookup.VenueId);
 
-            // Reload all required data after acquiring the venue lock.
             var ticket = await _db.QrTickets
                 .Include(x => x.Booking)
-                    .ThenInclude(x => x!.SessionOccurrence)
+                    .ThenInclude(x => x.SessionOccurrence)
                 .Include(x => x.CustomerSubscription)
                 .FirstOrDefaultAsync(x => x.Id == ticketLookup.Id);
 
@@ -89,7 +82,6 @@ namespace SmartVenue.Business.Services.Visits
                 throw new InvalidOperationException("QR ticket has expired.");
             }
 
-            // Determine the source and venue.
             var isSubscription =
                 ticket.TicketType == TicketType.Subscription;
 
@@ -168,9 +160,25 @@ namespace SmartVenue.Business.Services.Visits
                     throw new InvalidOperationException(
                         "This session is not open.");
 
-                if (now < occurrence.StartAt || now >= occurrence.EndAt)
+                var localNow = DateTime.Now;
+
+                if (localNow < occurrence.StartAt ||
+                    localNow >= occurrence.EndAt)
+                {
                     throw new InvalidOperationException(
                         "Check-in is allowed only during the session time.");
+                }
+
+                venueId = booking.VenueId;
+                partySize = booking.TotalPeople;
+                bookingId = booking.Id;
+                sessionOccurrenceId = occurrence.Id;
+            }
+            else
+            {
+                throw new InvalidOperationException(
+                    "Unsupported QR ticket type.");
+            }
 
                 venueId = booking.VenueId;
                 partySize = booking.TotalPeople;
@@ -186,14 +194,21 @@ namespace SmartVenue.Business.Services.Visits
             // Venue capacity (the Venue row is already locked by LockVenueAsync).
             var totalCapacity = await _db.Venues
                 .AsNoTracking()
-                .Where(x => x.Id == venueId)
-                .Select(x => (int?)x.TotalCapacity)
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(x => x.Id == venueId);
 
             if (!totalCapacity.HasValue)
                 throw new InvalidOperationException("Venue not found.");
 
-            // Prevent the same ticket from having two simultaneous visits.
+            var employee = await _db.VenueEmployees
+                .FirstOrDefaultAsync(x =>
+                    x.UserId == _currentUser.UserId.Value &&
+                    x.VenueId == venueId &&
+                    x.IsActive);
+
+            if (employee == null)
+                throw new UnauthorizedAccessException(
+                    "You are not an active employee of this venue.");
+
             var alreadyCheckedIn = await _db.Visits.AnyAsync(x =>
                 x.QrTicketId == ticket.Id &&
                 x.Status == VisitStatus.InProgress);
@@ -202,8 +217,8 @@ namespace SmartVenue.Business.Services.Visits
                 throw new InvalidOperationException(
                     "This QR ticket already has an active visit.");
 
-            // Occupancy = sum of PartySize of the open visits, read AFTER the lock.
-            var currentOccupancy = await GetOpenOccupancyAsync(venueId);
+            var currentOccupancy =
+                await GetLatestOccupancyInternalAsync(venueId);
 
             var newOccupancy = currentOccupancy + partySize;
 
@@ -238,14 +253,24 @@ namespace SmartVenue.Business.Services.Visits
 
             _db.Visits.Add(visit);
 
-            // Booking and Walk-In tickets are single-use.
-            // Subscription tickets remain active for future visits.
             if (!isSubscription)
             {
                 ticket.Status = TicketStatus.Used;
             }
 
-            // Consume exactly one use for every successful subscription check-in.
+            // Link the occupancy record to the new visit.
+            // EF Core will insert the Visit first and use its generated ID.
+            var occupancyRecord = new OccupancyRecord
+            {
+                VenueId = venueId,
+                Visit = visit,
+                OccupancyCount = newOccupancy,
+                Delta = partySize,
+                RecordedAt = now
+            };
+
+            _db.OccupancyRecords.Add(occupancyRecord);
+
             if (isSubscription)
             {
                 var consumed = await _subscriptionService
@@ -260,24 +285,11 @@ namespace SmartVenue.Business.Services.Visits
                 }
             }
 
-            // Save the visit first so its Id can be written in the OccupancyRecord.
-            await _db.SaveChangesAsync();
-
-            _db.OccupancyRecords.Add(new OccupancyRecord
-            {
-                VenueId = venueId,
-                VisitId = visit.Id,
-                OccupancyCount = newOccupancy,
-                Delta = partySize,
-                RecordedAt = now,
-                CreatedAt = now,
-                CreatedBy = userId
-            });
-
-            // Visit, occupancy snapshot and subscription usage commit together.
             await _db.SaveChangesAsync();
 
             await transaction.CommitAsync();
+
+            await _occupancyNotifier.PublishAsync(venueId);
 
             return MapToDto(visit);
         }
@@ -333,8 +345,8 @@ namespace SmartVenue.Business.Services.Visits
             _db.OccupancyRecords.Add(new OccupancyRecord
             {
                 VenueId = visit.VenueId,
-                VisitId = visit.Id,
-                OccupancyCount = currentOccupancy - visit.PartySize,
+                Visit = visit,
+                OccupancyCount = newOccupancy,
                 Delta = -visit.PartySize,
                 RecordedAt = now,
                 CreatedAt = now,
@@ -344,6 +356,8 @@ namespace SmartVenue.Business.Services.Visits
             await _db.SaveChangesAsync();
 
             await transaction.CommitAsync();
+
+            await _occupancyNotifier.PublishAsync(visit.VenueId);
 
             return MapToDto(visit);
         }
@@ -529,8 +543,6 @@ namespace SmartVenue.Business.Services.Visits
 
         private async Task LockVenueAsync(int venueId)
         {
-            // A no-op UPDATE acquires a SQL Server row lock.
-            // The lock is held until the current transaction ends.
             var affectedRows = await _db.Venues
                 .Where(x => x.Id == venueId)
                 .ExecuteUpdateAsync(setters =>

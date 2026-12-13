@@ -10,6 +10,7 @@ using SmartVenue.Business.Constants;
 using SmartVenue.Business.DTOs.WalkIn;
 using SmartVenue.Business.Interfaces;
 using SmartVenue.Business.Interfaces.Visits;
+using SmartVenue.Business.Interfaces.Booking;
 using SmartVenue.Business.Interfaces.Venues;
 using SmartVenue.Web.ViewModels.WalkIn;
 
@@ -182,7 +183,7 @@ namespace SmartVenue.Web.Controllers
                 }
 
                 var ticket = await _walkInService
-                    .RegisterWalkInAsync(dto);
+                    .CreateWalkInAsync(dto);
 
                 // Generate QR image using the original token returned by the service.
                 using var qrGenerator = new QRCodeGenerator();
