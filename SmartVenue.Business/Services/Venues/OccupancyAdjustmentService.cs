@@ -1,11 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿
 using Microsoft.EntityFrameworkCore;
+
 using SmartVenue.Business.DTOs.Occupancy;
 using SmartVenue.Business.Entities.Ticketing;
 using SmartVenue.Business.Interfaces;
 using SmartVenue.Business.Interfaces.Venues;
+using SmartVenue.Business.Interfaces.Occupancy;
 
 namespace SmartVenue.Business.Services.Venues
 {
@@ -13,13 +13,16 @@ namespace SmartVenue.Business.Services.Venues
     {
         private readonly IAppDbContext _db;
         private readonly ICurrentUserService _currentUser;
+        private readonly IOccupancyNotifier _occupancyNotifier;
 
         public OccupancyAdjustmentService(
             IAppDbContext db,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            IOccupancyNotifier occupancyNotifier)
         {
             _db = db;
             _currentUser = currentUser;
+            _occupancyNotifier = occupancyNotifier;
         }
 
         public async Task AdjustOccupancyAsync(AdjustOccupancyDto dto)
@@ -105,6 +108,9 @@ namespace SmartVenue.Business.Services.Venues
             await _db.SaveChangesAsync();
 
             await transaction.CommitAsync();
+
+            // Notify connected venue staff after successful commit.
+            await _occupancyNotifier.PublishAsync(dto.VenueId);
         }
 
         private async Task LockVenueAsync(int venueId)

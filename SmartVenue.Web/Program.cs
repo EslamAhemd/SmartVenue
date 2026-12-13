@@ -13,6 +13,8 @@ using SmartVenue.Business.Interfaces.Booking;
 using SmartVenue.Business.Interfaces.QrTickets;
 using SmartVenue.Business.Interfaces.Visits;
 using SmartVenue.Business.Interfaces.Subscriptions;
+using SmartVenue.Business.Interfaces.Occupancy;
+
 
 
 using SmartVenue.Business.Services.Identity;
@@ -23,11 +25,13 @@ using SmartVenue.Business.Services.Notifications;
 using SmartVenue.Business.Services.Booking;
 using SmartVenue.Business.Services.Visits;
 using SmartVenue.Business.Services.Subscriptions;
+using SmartVenue.Business.Services.Occupancy;
 
 using SmartVenue.DataAccess.Context;
 using SmartVenue.DataAccess.Seed;
 using SmartVenue.Web.Extensions;
 using SmartVenue.Web.Services;
+using SmartVenue.Web.Hubs;
 
 namespace SmartVenue.Web
 {
@@ -82,6 +86,9 @@ namespace SmartVenue.Web
 
             builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
 
+            builder.Services.AddScoped<IOccupancyService, OccupancyService>();
+            builder.Services.AddScoped<IOccupancyNotifier, OccupancyNotifier>();
+
             // ---- Administration (V2 / Member 5) ----
             builder.Services.AddScoped<IAuditService, AuditService>();
             builder.Services.AddScoped<IUserManagementService, UserManagementService>();
@@ -111,6 +118,8 @@ namespace SmartVenue.Web
 
             builder.Services.AddControllersWithViews();
 
+            builder.Services.AddSignalR();
+
             var app = builder.Build();
 
             if (!app.Environment.IsDevelopment())
@@ -126,6 +135,8 @@ namespace SmartVenue.Web
             app.UseAuthorization();
 
             app.MapStaticAssets();
+
+            app.MapHub<OccupancyHub>("/hubs/occupancy");
 
             app.MapControllerRoute(
                 name: "default",

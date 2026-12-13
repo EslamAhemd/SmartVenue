@@ -10,6 +10,7 @@ using SmartVenue.Business.Enums;
 using SmartVenue.Business.Interfaces;
 using SmartVenue.Business.Interfaces.Booking;
 using SmartVenue.Business.Interfaces.QrTickets;
+using SmartVenue.Business.Interfaces.Occupancy;
 
 namespace SmartVenue.Business.Services.Booking
 {
@@ -20,15 +21,18 @@ namespace SmartVenue.Business.Services.Booking
         private readonly IAppDbContext _context;
         private readonly ICurrentUserService _currentUser;
         private readonly IQrTicketService _qrTicketService;
+        private readonly IOccupancyNotifier _occupancyNotifier;
 
         public WalkInService(
             IAppDbContext context,
             ICurrentUserService currentUser,
-            IQrTicketService qrTicketService)
+            IQrTicketService qrTicketService,
+            IOccupancyNotifier occupancyNotifier)
         {
             _context = context;
             _currentUser = currentUser;
             _qrTicketService = qrTicketService;
+            _occupancyNotifier = occupancyNotifier;
         }
 
         public async Task<QrTicketDto> CreateWalkInAsync(
@@ -259,6 +263,9 @@ namespace SmartVenue.Business.Services.Booking
                             });
 
                     await transaction.CommitAsync();
+
+                    // Notify connected staff after successful commit.
+                    await _occupancyNotifier.PublishAsync(dto.VenueId);
 
                     return qrTicket;
                 }
