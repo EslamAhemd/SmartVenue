@@ -1,6 +1,7 @@
 ﻿
 using SmartVenue.Business.DTOs.Payments;
 using System.Collections.Generic;
+using System.Text.Json;
 
 namespace SmartVenue.Business.Interfaces.Payments
 {
@@ -13,6 +14,16 @@ namespace SmartVenue.Business.Interfaces.Payments
         Task<bool> ConfirmPaymentAsync(
             int paymentId);
 
+        Task<bool> HandleGatewayWebhookAsync(JsonElement payload, string signature);
+
+        Task<RefundDto> RefundPaymentAsync(
+            int paymentTransactionId,
+            decimal amount,
+            string? reason,
+            string policyApplied);
+        Task<List<RefundDto>> GetRefundsAsync(int? paymentTransactionId = null);
+        Task<bool> RetryRefundAsync(int refundId);
+
         Task<PaymentDto?> GetPaymentByIdAsync(
             int paymentId);
 
@@ -20,6 +31,11 @@ namespace SmartVenue.Business.Interfaces.Payments
             int paymentId);
 
         Task<List<PaymentDto>> GetPendingCashPaymentsAsync();
+        Task<List<RevenueSeriesDto>> GetRevenueSeriesAsync(
+            int venueId,
+            DateTime fromUtc,
+            DateTime toUtc,
+            bool groupByMonth = false);
         Task<RevenueDto> GetRevenueAsync(
             int venueId,
             DateTime? from = null,

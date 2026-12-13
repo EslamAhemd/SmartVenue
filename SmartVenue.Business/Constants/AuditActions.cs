@@ -22,6 +22,11 @@ namespace SmartVenue.Business.Constants
         public const string PartnershipCommissionChanged = "Partnership.CommissionChanged";
 
         public const string CashPaymentConfirmed = "Payment.CashConfirmed";
+        public const string OnlinePaymentConfirmed = "Payment.OnlineConfirmed";
+        public const string RefundRequested = "Refund.Requested";
+        public const string RefundProcessed = "Refund.Processed";
+        public const string RefundRetried = "Refund.Retried";
+        public const string PaymentWebhookRejected = "Payment.WebhookRejected";
 
         public const string ManualCheckIn = "Visit.ManualCheckIn";
         public const string WalkInRegistered = "Visit.WalkInRegistered";

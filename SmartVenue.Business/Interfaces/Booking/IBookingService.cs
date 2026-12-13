@@ -36,6 +36,9 @@ namespace SmartVenue.Business.Interfaces.Booking
             CreateBookingDto dto);
 
 
+        Task<int> MarkNoShowsAsync();
+
+        Task<int> ExpireStaleBookingsAsync();
         Task<bool> ChangeBookingStatusAsync(
             int bookingId,
             SmartVenue.Business.Enums.BookingStatus newStatus,

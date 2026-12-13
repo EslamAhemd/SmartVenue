@@ -33,9 +33,14 @@ namespace SmartVenue.Business.Entities.Payments
 
         /// <summary>Reserved for the real gateway in V3.</summary>
         public string? ExternalReference { get; set; }
+        public string? GatewayName { get; set; }
+        public string? CheckoutUrl { get; set; }
+        public string? FailureReason { get; set; }
 
         public int? ConfirmedByUserId { get; set; }
         public DateTime? PaidAt { get; set; }
+
+        public ICollection<Refund> Refunds { get; set; } = new List<Refund>();
 
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
     }

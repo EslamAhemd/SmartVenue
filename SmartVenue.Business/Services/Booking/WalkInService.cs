@@ -1,8 +1,10 @@
 ﻿using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SmartVenue.Business.Constants;
 using SmartVenue.Business.DTOs.Booking;
 using SmartVenue.Business.DTOs.Notifications;
+using SmartVenue.Business.DTOs.Payments;
 using SmartVenue.Business.DTOs.Ticketing;
 using SmartVenue.Business.Entities.BookingEntities;
 using SmartVenue.Business.Enums;
@@ -10,6 +12,7 @@ using SmartVenue.Business.Interfaces;
 using SmartVenue.Business.Interfaces.Administration;
 using SmartVenue.Business.Interfaces.Booking;
 using SmartVenue.Business.Interfaces.Notifications;
+using SmartVenue.Business.Interfaces.Payments;
 using SmartVenue.Business.Interfaces.QrTickets;
 using SmartVenue.Business.Interfaces.Venues;
 using SmartVenue.Business.Interfaces.WaitingList;
@@ -28,9 +31,12 @@ namespace SmartVenue.Business.Services.Booking
         private readonly INotificationService _notificationService;
         private readonly IVenueEmployeeService _employees;
         private readonly IPlatformSettingsReader _settings;
+        private readonly ILogger<BookingService>? _logger;
 
         // Booking <-> WaitingList call each other (V2 contracts), so this side is resolved lazily.
         private readonly Lazy<IWaitingListService> _waitingList;
+        private readonly IVenueCatalogService _venueCatalog;
+        private readonly Lazy<IPaymentService> _paymentService;
 
         public BookingService(
             IAppDbContext context,
@@ -39,7 +45,10 @@ namespace SmartVenue.Business.Services.Booking
             INotificationService notificationService,
             IVenueEmployeeService employees,
             IPlatformSettingsReader settings,
-            Lazy<IWaitingListService> waitingList)
+            Lazy<IWaitingListService> waitingList,
+            IVenueCatalogService venueCatalog,
+            Lazy<IPaymentService> paymentService,
+            ILogger<BookingService>? logger = null)
         {
             _context = context;
             _currentUser = currentUser;
@@ -48,6 +57,9 @@ namespace SmartVenue.Business.Services.Booking
             _employees = employees;
             _settings = settings;
             _waitingList = waitingList;
+            _venueCatalog = venueCatalog;
+            _paymentService = paymentService;
+            _logger = logger;
         }
 
         // =====================================================
@@ -514,6 +526,7 @@ namespace SmartVenue.Business.Services.Booking
         {
             int? occurrenceToProcess = null;
             string? notifyMessage = null;
+            int? refundIdToProcess = null;
             var result = false;
 
             await using (var transaction =
@@ -619,6 +632,45 @@ namespace SmartVenue.Business.Services.Booking
                                     CreatedBy = _currentUser.UserId
                                 });
 
+                            if (wasConfirmed)
+                            {
+                                var policy = await _venueCatalog.GetVenuePolicyAsync(booking.VenueId);
+                                var paidPayment = await _context.PaymentTransactions
+                                    .Where(p => p.BookingId == booking.Id &&
+                                                (p.Status == PaymentStatus.Paid || p.Status == PaymentStatus.PartiallyRefunded))
+                                    .OrderByDescending(p => p.PaidAt)
+                                    .FirstOrDefaultAsync();
+                                if (policy != null && paidPayment?.Method == PaymentMethod.Online)
+                                {
+                                    var minutesBeforeStart = (occurrence.StartAt - now).TotalMinutes;
+                                    var fullCutoff = policy.FullRefundCutoffMinutes ?? policy.CancellationCutoffMinutes;
+                                    var refundPercent = policy.RefundPolicyType switch
+                                    {
+                                        SmartVenue.Business.Enums.RefundPolicyType.Full => minutesBeforeStart >= fullCutoff ? 100m : 0m,
+                                        SmartVenue.Business.Enums.RefundPolicyType.Tiered when minutesBeforeStart >= fullCutoff => 100m,
+                                        SmartVenue.Business.Enums.RefundPolicyType.Tiered => Math.Clamp(policy.PartialRefundPercent ?? 0m, 0m, 100m),
+                                        _ => 0m
+                                    };
+                                    var refundAmount = decimal.Round(paidPayment.Amount * refundPercent / 100m, 2);
+                                    if (refundAmount > 0)
+                                    {
+                                        var refund = await _paymentService.Value.RefundPaymentAsync(
+                                            paidPayment.Id,
+                                            refundAmount,
+                                            "Booking cancelled by customer.",
+                                            System.Text.Json.JsonSerializer.Serialize(new
+                                            {
+                                                policy.RefundPolicyType,
+                                                policy.FullRefundCutoffMinutes,
+                                                policy.PartialRefundPercent,
+                                                refundPercent,
+                                                CalculatedAtUtc = now
+                                            }));
+                                        refundIdToProcess = refund.Id;
+                                    }
+                                }
+                            }
+
                             await _context.SaveChangesAsync();
 
                             // Revoke QR ticket via IQrTicketService (same transaction)
@@ -634,10 +686,7 @@ namespace SmartVenue.Business.Services.Booking
                             occurrenceToProcess = occurrence.Id;
 
                             if (wasConfirmed)
-                            {
-                                notifyMessage =
-                                    $"Your booking {booking.BookingCode} at {booking.Venue?.Name ?? "the venue"} has been cancelled.";
-                            }
+                                notifyMessage = $"Your booking {booking.BookingCode} at {booking.Venue?.Name ?? "the venue"} has been cancelled.";
                         }
                     }
                 }
@@ -654,6 +703,18 @@ namespace SmartVenue.Business.Services.Booking
             }
 
             // ---- after commit ----
+            if (refundIdToProcess.HasValue)
+            {
+                try
+                {
+                    await _paymentService.Value.RetryRefundAsync(refundIdToProcess.Value);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogError(ex, "Refund request failed after booking {BookingId} was cancelled.", bookingId);
+                }
+            }
+
             if (notifyMessage != null)
             {
                 await _notificationService.SendNotificationAsync(new SendNotificationDto
@@ -813,10 +874,17 @@ namespace SmartVenue.Business.Services.Booking
                     case BookingStatus.Expired:
                         stats.ExpiredBookings = item.Count;
                         break;
+
+                    case BookingStatus.NoShow:
+                        stats.NoShowBookings = item.Count;
+                        break;
                 }
             }
 
             // A computed no-show is still stored as Confirmed; do not count it twice.
+            // Persisted NoShows are counted above; add only Confirmed bookings that
+            // the maintenance job has not persisted yet.
+            stats.NoShowBookings += noShowCount;
             stats.ConfirmedBookings = Math.Max(0, stats.ConfirmedBookings - noShowCount);
 
             return stats;
@@ -913,6 +981,170 @@ namespace SmartVenue.Business.Services.Booking
             return validTicketTypes == ticketTypeIds.Count;
         }
 
+        // =====================================================
+        // V3 MAINTENANCE
+        // =====================================================
+
+        public async Task<int> MarkNoShowsAsync()
+        {
+            const int batchSize = 100;
+            var now = DateTime.UtcNow;
+
+            var bookingIds = await _context.Bookings
+                .AsNoTracking()
+                .Where(b =>
+                    b.Status == BookingStatus.Confirmed &&
+                    b.SessionOccurrence.EndAt < now &&
+                    !b.Visits.Any())
+                .OrderBy(b => b.SessionOccurrence.EndAt)
+                .Select(b => b.Id)
+                .Take(batchSize)
+                .ToListAsync();
+
+            var markedCount = 0;
+
+            foreach (var bookingId in bookingIds)
+            {
+                await using var transaction =
+                    await _context.Database.BeginTransactionAsync();
+
+                try
+                {
+                    var booking = await _context.Bookings
+                        .FirstOrDefaultAsync(b =>
+                            b.Id == bookingId &&
+                            b.Status == BookingStatus.Confirmed &&
+                            b.SessionOccurrence.EndAt < now &&
+                            !b.Visits.Any());
+
+                    if (booking == null)
+                    {
+                        await transaction.RollbackAsync();
+                        continue;
+                    }
+
+                    booking.Status = BookingStatus.NoShow;
+                    booking.UpdatedAt = now;
+                    booking.UpdatedBy = null;
+
+                    await _context.BookingStatusHistories.AddAsync(
+                        new BookingStatusHistory
+                        {
+                            BookingId = booking.Id,
+                            FromStatus = BookingStatus.Confirmed,
+                            ToStatus = BookingStatus.NoShow,
+                            ChangedByUserId = null,
+                            Reason = "Session ended without a recorded visit.",
+                            ChangedAt = now,
+                            CreatedAt = now,
+                            CreatedBy = null
+                        });
+
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+                    markedCount++;
+                }
+                catch (DbUpdateConcurrencyException ex)
+                {
+                    await transaction.RollbackAsync();
+                    _context.ChangeTracker.Clear();
+                    _logger?.LogDebug(
+                        ex,
+                        "Booking {BookingId} changed while the no-show job was processing it.",
+                        bookingId);
+                }
+                catch (Exception ex)
+                {
+                    await transaction.RollbackAsync();
+                    _context.ChangeTracker.Clear();
+                    _logger?.LogError(
+                        ex,
+                        "Failed to mark booking {BookingId} as a no-show; continuing the batch.",
+                        bookingId);
+                }
+            }
+
+            return markedCount;
+        }
+
+        public async Task<int> ExpireStaleBookingsAsync()
+        {
+            const int batchSize = 100;
+            var now = DateTime.UtcNow;
+
+            var occurrenceIds = await _context.Bookings
+                .AsNoTracking()
+                .Where(b =>
+                    b.Status == BookingStatus.Pending &&
+                    b.HoldExpiresAt.HasValue &&
+                    b.HoldExpiresAt.Value <= now)
+                .OrderBy(b => b.HoldExpiresAt)
+                .Select(b => b.SessionOccurrenceId)
+                .Distinct()
+                .Take(batchSize)
+                .ToListAsync();
+
+            var expiredCount = 0;
+
+            foreach (var occurrenceId in occurrenceIds)
+            {
+                await using var transaction =
+                    await _context.Database.BeginTransactionAsync();
+
+                try
+                {
+                    var staleCount = await _context.Bookings.CountAsync(b =>
+                        b.SessionOccurrenceId == occurrenceId &&
+                        b.Status == BookingStatus.Pending &&
+                        b.HoldExpiresAt.HasValue &&
+                        b.HoldExpiresAt.Value <= now);
+
+                    if (staleCount == 0)
+                    {
+                        await transaction.RollbackAsync();
+                        continue;
+                    }
+
+                    var freedSeats = await BookingHoldExpiry.ExpireStaleHoldsAsync(
+                        _context,
+                        occurrenceId,
+                        actorUserId: null,
+                        now);
+
+                    if (freedSeats == 0)
+                    {
+                        await transaction.RollbackAsync();
+                        continue;
+                    }
+
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+                    expiredCount += staleCount;
+
+                    await TriggerWaitingListAsync(occurrenceId);
+                }
+                catch (DbUpdateConcurrencyException ex)
+                {
+                    await transaction.RollbackAsync();
+                    _context.ChangeTracker.Clear();
+                    _logger?.LogDebug(
+                        ex,
+                        "Session occurrence {SessionOccurrenceId} changed while stale bookings were expiring.",
+                        occurrenceId);
+                }
+                catch (Exception ex)
+                {
+                    await transaction.RollbackAsync();
+                    _context.ChangeTracker.Clear();
+                    _logger?.LogError(
+                        ex,
+                        "Failed to expire stale bookings for session occurrence {SessionOccurrenceId}; continuing the batch.",
+                        occurrenceId);
+                }
+            }
+
+            return expiredCount;
+        }
         // =====================================================
         // STATUS CHANGES
         // =====================================================
