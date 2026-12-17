@@ -35,20 +35,20 @@
 
         <div class="lg:col-span-5">
             <div class="relative rounded-[12px] overflow-hidden border border-[#E2E8F0] shadow-md aspect-[4/3] bg-slate-200">
-               @{
-    var heroVenue = Model?.FeaturedVenues?.FirstOrDefault();
-    var heroImage = heroVenue?.VenueType switch
-    {
-        SmartVenue.Business.Enums.VenueType.Cinema => "/images/venues/cinema2.jpg",
-        SmartVenue.Business.Enums.VenueType.SwimmingPool => "/images/venues/swimming-pool2.jpg",
-        SmartVenue.Business.Enums.VenueType.Gym => "/images/venues/gym2.jpg",
-        SmartVenue.Business.Enums.VenueType.GamingCenter => "/images/venues/cafe.jpg",
-        SmartVenue.Business.Enums.VenueType.SportsClub => "/images/venues/gym2.jpg",
-        _ => "/images/venues/cinema2.jpg"
-    };
-}
-<img src="@heroImage" alt="@(heroVenue?.Name ?? "SmartVenue")" class="w-full h-full object-cover">
-               
+                @{
+                    var heroVenue = Model?.FeaturedVenues?.FirstOrDefault();
+                    var heroImage = heroVenue?.VenueType switch
+                    {
+                        SmartVenue.Business.Enums.VenueType.Cinema => "/images/venues/cinema2.jpg",
+                        SmartVenue.Business.Enums.VenueType.SwimmingPool => "/images/venues/swimming-pool2.jpg",
+                        SmartVenue.Business.Enums.VenueType.Gym => "/images/venues/gym2.jpg",
+                        SmartVenue.Business.Enums.VenueType.GamingCenter => "/images/venues/cafe.jpg",
+                        SmartVenue.Business.Enums.VenueType.SportsClub => "/images/venues/gym2.jpg",
+                        _ => "/images/venues/cinema2.jpg"
+                    };
+                }
+                <img src="@heroImage" alt="@(heroVenue?.Name ?? "SmartVenue")" class="w-full h-full object-cover">
+
                 <div class="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-xs p-3.5 rounded-[12px] border border-[#E2E8F0] flex items-center justify-between shadow-sm">
                     <div>
                         <p class="text-xs font-semibold text-[#475569]">@(heroVenue != null ? $"{heroVenue.Name} · Live" : "SmartVenue · Live")</p>

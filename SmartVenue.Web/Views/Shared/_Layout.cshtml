@@ -4,15 +4,15 @@
 <head>
     <meta charset="utf-8" />
     <script>
-        // Applied before first paint so there is no light/English flash.
-        (function () {
-            try {
-                var lang = localStorage.getItem('sv-lang') || 'en';
-                document.documentElement.lang = lang;
-                document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-                if (localStorage.getItem('sv-theme') === 'dark') document.documentElement.classList.add('dark');
-            } catch (e) { }
-        })();
+            // Applied before first paint so there is no light/English flash.
+            (function () {
+                try {
+                    var lang = localStorage.getItem('sv-lang') || 'en';
+                    document.documentElement.lang = lang;
+                    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+                    if (localStorage.getItem('sv-theme') === 'dark') document.documentElement.classList.add('dark');
+                } catch (e) { }
+            })();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - SmartVenue</title>
@@ -23,68 +23,138 @@
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'Cairo', 'sans-serif'],
-                    },
-                    colors: {
-                        brand: {
-                            primary: '#3341C4',
-                            dark: '#232F9A',
-                            tint: '#E8EAFB',
-                            teal: '#0F766E',
-                            tealTint: '#D5F5EF',
-                            ink: '#0F172A',
-                            muted: '#475569',
-                            border: '#E2E8F0',
-                            bg: '#F6F7FB',
+            tailwind.config = {
+                darkMode: 'class',
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            sans: ['Inter', 'Cairo', 'sans-serif'],
+                        },
+                        colors: {
+                            brand: {
+                                primary: '#3341C4',
+                                dark: '#232F9A',
+                                tint: '#E8EAFB',
+                                teal: '#0F766E',
+                                tealTint: '#D5F5EF',
+                                ink: '#0F172A',
+                                muted: '#475569',
+                                border: '#E2E8F0',
+                                bg: '#F6F7FB',
+                            }
+                        },
+                        borderRadius: {
+                            'sv': '12px',
                         }
-                    },
-                    borderRadius: {
-                        'sv': '12px',
                     }
                 }
             }
-        }
     </script>
     <style>
-        body {
-            font-family: 'Inter', 'Cairo', sans-serif;
-            line-height: 1.6;
-            background-color: #F6F7FB;
-            color: #0F172A;
-        }
-        html[lang="ar"] body { font-family: 'Cairo', 'Inter', sans-serif; }
+            body {
+                font-family: 'Inter', 'Cairo', sans-serif;
+                line-height: 1.6;
+                background-color: #F6F7FB;
+                color: #0F172A;
+            }
 
-        /* Dark mode (from the approved design) */
-        html.dark body { background-color: #090D16 !important; color: #F8FAFC !important; }
-        html.dark .bg-white { background-color: #111827 !important; }
-        html.dark .bg-white\/95 { background-color: rgba(17, 24, 39, 0.95) !important; }
-        html.dark .bg-\[\#F6F7FB\] { background-color: #090D16 !important; }
-        html.dark .hover\:bg-\[\#F6F7FB\]:hover,
-        html.dark .hover\:bg-\[\#F6F7FB\]\/60:hover { background-color: #1E293B !important; }
-        html.dark .border-\[\#E2E8F0\],
-        html.dark .divide-\[\#E2E8F0\] > :not([hidden]) ~ :not([hidden]),
-        html.dark .border-\[\#CBD5E1\] { border-color: #1F2937 !important; }
-        html.dark .text-\[\#0F172A\] { color: #F8FAFC !important; }
-        html.dark .text-\[\#475569\], html.dark .text-\[\#64748B\] { color: #94A3B8 !important; }
-        html.dark .bg-\[\#E8EAFB\] { background-color: rgba(51, 65, 196, 0.22) !important; }
-        html.dark .bg-\[\#D5F5EF\] { background-color: rgba(15, 118, 110, 0.25) !important; }
-        html.dark input, html.dark select, html.dark textarea { background-color: #0F172A !important; color: #F8FAFC !important; border-color: #334155 !important; }
-        .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 6px; }
-        html.dark ::-webkit-scrollbar-thumb { background: #334155; }
-        .fade-in { animation: fadeIn 0.25s ease-out; }
-        @@keyframes fadeIn {
-            from { opacity: 0; transform: translateY(6px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
+            html[lang="ar"] body {
+                font-family: 'Cairo', 'Inter', sans-serif;
+            }
+
+            /* Dark mode (from the approved design) */
+            html.dark body {
+                background-color: #090D16 !important;
+                color: #F8FAFC !important;
+            }
+
+            html.dark .bg-white {
+                background-color: #111827 !important;
+            }
+
+            html.dark .bg-white\/95 {
+                background-color: rgba(17, 24, 39, 0.95) !important;
+            }
+
+            html.dark .bg-\[\#F6F7FB\] {
+                background-color: #090D16 !important;
+            }
+
+            html.dark .hover\:bg-\[\#F6F7FB\]:hover,
+            html.dark .hover\:bg-\[\#F6F7FB\]\/60:hover {
+                background-color: #1E293B !important;
+            }
+
+            html.dark .border-\[\#E2E8F0\],
+            html.dark .divide-\[\#E2E8F0\] > :not([hidden]) ~ :not([hidden]),
+            html.dark .border-\[\#CBD5E1\] {
+                border-color: #1F2937 !important;
+            }
+
+            html.dark .text-\[\#0F172A\] {
+                color: #F8FAFC !important;
+            }
+
+            html.dark .text-\[\#475569\], html.dark .text-\[\#64748B\] {
+                color: #94A3B8 !important;
+            }
+
+            html.dark .bg-\[\#E8EAFB\] {
+                background-color: rgba(51, 65, 196, 0.22) !important;
+            }
+
+            html.dark .bg-\[\#D5F5EF\] {
+                background-color: rgba(15, 118, 110, 0.25) !important;
+            }
+
+            html.dark input, html.dark select, html.dark textarea {
+                background-color: #0F172A !important;
+                color: #F8FAFC !important;
+                border-color: #334155 !important;
+            }
+
+            .no-scrollbar {
+                scrollbar-width: none;
+                -ms-overflow-style: none;
+            }
+
+                .no-scrollbar::-webkit-scrollbar {
+                    display: none;
+                }
+
+            ::-webkit-scrollbar {
+                width: 6px;
+                height: 6px;
+            }
+
+            ::-webkit-scrollbar-track {
+                background: transparent;
+            }
+
+            ::-webkit-scrollbar-thumb {
+                background: #CBD5E1;
+                border-radius: 6px;
+            }
+
+            html.dark ::-webkit-scrollbar-thumb {
+                background: #334155;
+            }
+
+            .fade-in {
+                animation: fadeIn 0.25s ease-out;
+            }
+
+            @@keyframes fadeIn {
+                from {
+                    opacity: 0;
+                    transform: translateY(6px);
+                }
+
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
     </style>
     @await RenderSectionAsync("Styles", required: false)
 </head>
@@ -321,9 +391,9 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/js/site-ui.js" asp-append-version="true"></script>
     <script>
-        if (window.lucide) {
-            lucide.createIcons();
-        }
+            if (window.lucide) {
+                lucide.createIcons();
+            }
     </script>
     @await RenderSectionAsync("Scripts", required: false)
     <script>
