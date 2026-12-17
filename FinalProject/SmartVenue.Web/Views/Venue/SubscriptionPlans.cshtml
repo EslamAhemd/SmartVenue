@@ -1,0 +1,226 @@
+
+@model List<SmartVenue.Business.DTOs.Subscriptions.SubscriptionPlanDto>
+@using SmartVenue.Business.DTOs.Venue
+@{
+    Layout = "_VenueLayout";
+    ViewData["Title"] = "Subscription Plans";
+
+    var venue = ViewBag.Venue as VenueDetailsDto;
+    var venueId = ViewBag.VenueId as int? ?? venue?.Id ?? 0;
+    var offerings = ViewBag.Offerings as List<VenueOfferingDto> ?? new();
+    ViewData["ActiveTab"] = "SubscriptionPlans";
+    ViewData["IsPublished"] = venue?.Status == SmartVenue.Business.Enums.VenueStatus.Published;
+}
+
+<div class="min-h-screen flex bg-[#F6F7FB]">
+    <partial name="_OwnerSidebar" model="@venueId" />
+
+    <main class="flex-1 p-6 sm:p-8 max-w-6xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-[28px] font-bold text-[#0F172A]">Subscription Plans</h1>
+                <p class="text-sm text-[#475569]">
+                    Manage membership plans for @(venue?.Name ?? "My Venue")
+                </p>
+            </div>
+
+            <button type="button"
+                    onclick="document.getElementById('new-plan-modal').classList.remove('hidden')"
+                    class="px-5 py-2.5 bg-[#3341C4] text-white text-sm font-semibold rounded-[12px]">
+                + Add Subscription Plan
+            </button>
+        </div>
+
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div class="mb-4 p-3 rounded-[12px] bg-[#D5F5EF] text-[#0F766E] text-sm">
+                @TempData["SuccessMessage"]
+            </div>
+        }
+
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="mb-4 p-3 rounded-[12px] bg-red-50 text-red-700 text-sm">
+                @TempData["ErrorMessage"]
+            </div>
+        }
+
+        @if (Model == null || Model.Count == 0)
+        {
+            <div class="bg-white p-12 rounded-[12px] border border-[#E2E8F0] text-center">
+                <h3 class="text-lg font-bold text-[#0F172A]">No subscription plans yet</h3>
+                <p class="text-sm text-[#475569] mt-1">Create a monthly membership or a visit package.</p>
+                <button type="button"
+                        onclick="document.getElementById('new-plan-modal').classList.remove('hidden')"
+                        class="mt-4 px-4 py-2 bg-[#3341C4] text-white text-sm font-semibold rounded-[12px]">
+                    Create First Plan
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
+                @foreach (var plan in Model)
+                {
+                    <div class="bg-white p-5 rounded-[12px] border border-[#E2E8F0] flex flex-col justify-between gap-4">
+                        <div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold text-[#3341C4] bg-[#E8EAFB] px-2.5 py-1 rounded-full">
+                                    @(plan.PlanType == 0 ? "Monthly" : "Visit Pack")
+                                </span>
+
+                                <span class="text-xs font-semibold px-2.5 py-1 rounded-full @(plan.IsActive ? "bg-[#D5F5EF] text-[#0F766E]" : "bg-slate-100 text-[#475569]")">
+                                    @(plan.IsActive ? "Active" : "Inactive")
+                                </span>
+                            </div>
+
+                            <h3 class="text-lg font-bold text-[#0F172A] mt-4">@plan.Name</h3>
+
+                            <p class="text-sm text-[#475569] mt-1">
+                                @(string.IsNullOrWhiteSpace(plan.Description) ? "No description provided." : plan.Description)
+                            </p>
+
+                            <div class="text-2xl font-bold text-[#0F766E] mt-4">
+                                @plan.Price.ToString("N2")
+                                <span class="text-xs text-[#475569]">EGP</span>
+                            </div>
+
+                            <p class="text-sm text-[#475569] mt-2">
+                                @if (plan.PlanType == 0)
+                                {
+                                    <span>Duration: @(plan.DurationDays ?? 0) days</span>
+                                }
+                                else
+                                {
+                                    <span>Total visits: @(plan.TotalUses ?? 0)</span>
+                                }
+                            </p>
+                        </div>
+
+<div class="space-y-2">
+    <a asp-controller="Venue"
+       asp-action="EditSubscriptionPlan"
+       asp-route-planId="@plan.Id"
+       asp-route-venueId="@venueId"
+       class="block w-full py-2 text-center bg-blue-600 text-white hover:bg-blue-700 rounded-[12px] text-sm font-semibold">
+        Edit Plan
+    </a>
+
+    @if (plan.IsActive)
+    {
+        <form asp-action="DeactivateSubscriptionPlan" method="post"
+              onsubmit="return confirm('Deactivate this subscription plan?');">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="planId" value="@plan.Id" />
+            <input type="hidden" name="venueId" value="@venueId" />
+            <button type="submit"
+                    class="w-full py-2 border border-red-200 text-red-600 hover:bg-red-50 rounded-[12px] text-sm font-semibold">
+                Deactivate Plan
+            </button>
+        </form>
+    }
+</div>
+</div>
+}
+</div>
+                }
+            </div>
+        }
+    </main>
+</div>
+
+<div id="new-plan-modal" class="fixed inset-0 bg-[#0F172A]/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-[12px] max-w-lg w-full shadow-2xl border border-[#E2E8F0] overflow-y-auto max-h-[90vh]">
+        <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+            <h3 class="text-base font-bold text-[#0F172A]">Add Subscription Plan</h3>
+            <button type="button"
+                    onclick="document.getElementById('new-plan-modal').classList.add('hidden')"
+                    class="text-[#475569] text-xl">×</button>
+        </div>
+
+        <form asp-action="CreateSubscriptionPlan" method="post" class="p-6 space-y-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="VenueId" value="@venueId" />
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Plan Name</label>
+                <input type="text" name="Name" required maxlength="100"
+                       class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm"
+                       placeholder="e.g. Monthly Gym Membership" />
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Description</label>
+                <textarea name="Description" rows="2"
+                          class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm"
+                          placeholder="Describe what's included"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Related Service (Optional)</label>
+                <select name="VenueOfferingId"
+                        class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm">
+                    <option value="">All services</option>
+                    @foreach (var offering in offerings.Where(x => x.IsActive))
+                    {
+                        <option value="@offering.Id">@offering.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Plan Type</label>
+                <select id="planType" name="PlanType" required
+                        onchange="togglePlanFields()"
+                        class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm">
+                    <option value="0">Monthly</option>
+                    <option value="1">Visit Pack</option>
+                </select>
+            </div>
+
+            <div id="durationField">
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Duration (Days)</label>
+                <input type="number" name="DurationDays" min="1" value="30"
+                       class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm" />
+            </div>
+
+            <div id="usesField" class="hidden">
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Total Visits</label>
+                <input type="number" name="TotalUses" min="1"
+                       class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm" />
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Price (EGP)</label>
+                <input type="number" name="Price" min="0.01" step="0.01" required
+                       class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm" />
+            </div>
+
+            <div class="pt-2 flex gap-3">
+                <button type="button"
+                        onclick="document.getElementById('new-plan-modal').classList.add('hidden')"
+                        class="flex-1 py-2.5 border border-[#E2E8F0] text-[#475569] font-semibold rounded-[12px] text-sm">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="flex-1 py-2.5 bg-[#3341C4] text-white font-semibold rounded-[12px] text-sm">
+                    Save Plan
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function togglePlanFields() {
+        const type = document.getElementById('planType').value;
+        const duration = document.getElementById('durationField');
+        const uses = document.getElementById('usesField');
+
+        duration.classList.toggle('hidden', type !== '0');
+        uses.classList.toggle('hidden', type !== '1');
+
+        duration.querySelector('input').disabled = type !== '0';
+        uses.querySelector('input').disabled = type !== '1';
+    }
+</script>

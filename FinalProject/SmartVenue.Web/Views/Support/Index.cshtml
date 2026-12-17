@@ -1,0 +1,56 @@
+﻿@using SmartVenue.Business.DTOs.Support
+@model IEnumerable<SupportTicketDto>
+
+@{
+    ViewData["Title"] = "My Support Tickets";
+}
+
+<section class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    <div class="mb-8">
+        <h1 class="text-[28px] font-bold text-[#0F172A]">My Support Tickets</h1>
+        <p class="text-sm text-[#475569]">Inquiries, complaints and suggestions you sent to venues</p>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="mb-4 p-3 rounded-[12px] bg-[#D5F5EF] text-[#0F766E] text-sm">@TempData["Success"]</div>
+    }
+
+    @if (Model == null || !Model.Any())
+    {
+        <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-12 text-center max-w-lg mx-auto">
+            <div class="w-12 h-12 rounded-full bg-[#E8EAFB] text-[#3341C4] flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="message-square" class="w-6 h-6"></i>
+            </div>
+            <h4 class="text-lg font-bold text-[#0F172A]">No tickets yet</h4>
+            <p class="text-sm text-[#475569] mt-1">Open a venue page or one of your bookings to contact support.</p>
+        </div>
+    }
+    else
+    {
+        <div class="space-y-3">
+            @foreach (var ticket in Model)
+            {
+                var statusBadge = ticket.Status?.ToLower() switch
+                {
+                    "open" => "bg-amber-50 text-amber-800",
+                    "replied" => "bg-[#E8EAFB] text-[#3341C4]",
+                    "resolved" => "bg-[#D5F5EF] text-[#0F766E]",
+                    _ => "bg-slate-100 text-[#475569]"
+                };
+
+                <a asp-controller="Support" asp-action="Details" asp-route-id="@ticket.Id"
+                   class="block bg-white rounded-[12px] border border-[#E2E8F0] p-5 hover:border-[#3341C4]/40 transition shadow-xs">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="font-mono text-xs font-bold text-[#3341C4] bg-[#E8EAFB] px-2.5 py-1 rounded-[6px]">@ticket.TicketCode</span>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold @statusBadge">@ticket.Status</span>
+                    </div>
+                    <h3 class="text-base font-bold text-[#0F172A] mt-3">@ticket.Subject</h3>
+                    <p class="text-xs text-[#475569] mt-1">
+                        @ticket.Type · Sent to @ticket.RoutedTo · @ticket.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")
+                    </p>
+                </a>
+            }
+        </div>
+    }
+</section>

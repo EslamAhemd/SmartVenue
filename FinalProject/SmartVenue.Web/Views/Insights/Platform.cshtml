@@ -1,0 +1,32 @@
+﻿@model SmartVenue.Web.ViewModels.Insights.PlatformInsightsViewModel
+@{ ViewData["Title"] = "Platform Insights"; var s = Model.Stats; }
+<section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+    <div class="flex items-center justify-between">
+        <h1 class="text-xl font-bold">Platform insights</h1>
+        <a asp-action="Operations" class="text-sm font-semibold text-[#3341C4]">Failed refunds &amp; emails →</a>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">Users</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@s.TotalUsers</div></div><div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">Venues</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@s.PublishedVenues / @s.TotalVenues</div></div><div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">Paid revenue</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@s.PaidRevenue.ToString("N2") EGP</div></div><div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">People inside now</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@s.PeopleInsideNow</div></div><div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">Active subscriptions</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@s.ActiveSubscriptions</div></div><div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">Pending join requests</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@s.PendingJoinRequests</div></div><div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">Open support tickets</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@s.OpenSupportTickets</div></div><div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">Open review reports</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@s.OpenReviewReports</div></div>
+    </div>
+    <div class="grid lg:grid-cols-2 gap-6">
+        @foreach (var series in Model.Series)
+        {
+            <div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><h2 class="font-bold text-sm mb-3">@series.Name (monthly)</h2><canvas data-series="@series.Name" height="160"></canvas></div>
+        }
+        <div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><h2 class="font-bold text-sm mb-3">Bookings by status</h2><canvas id="statusChart" height="160"></canvas></div>
+        <div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><h2 class="font-bold text-sm mb-3">Users by role</h2><canvas id="roleChart" height="160"></canvas></div>
+    </div>
+</section>
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        const series = @Json.Serialize(Model.Series);
+        document.querySelectorAll("canvas[data-series]").forEach(c => {
+            const s = series.find(x => x.name === c.dataset.series);
+            new Chart(c, { type: s.name === "Paid revenue" ? "bar" : "line", data: { labels: s.labels, datasets: [{ label: s.name, data: s.values, backgroundColor: "#3341C4", borderColor: "#3341C4", tension: .3 }] }, options: { plugins: { legend: { display: false } } } });
+        });
+        const pie = (id, obj) => new Chart(document.getElementById(id), { type: "doughnut", data: { labels: Object.keys(obj), datasets: [{ data: Object.values(obj) }] } });
+        pie("statusChart", @Json.Serialize(s.BookingsByStatus));
+        pie("roleChart", @Json.Serialize(s.UsersByRole));
+    </script>
+}

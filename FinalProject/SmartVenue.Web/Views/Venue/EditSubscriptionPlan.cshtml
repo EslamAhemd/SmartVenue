@@ -1,0 +1,150 @@
+@model SmartVenue.Business.DTOs.Subscriptions.SubscriptionPlanDto
+@using SmartVenue.Business.DTOs.Venue
+
+@{
+    ViewData["Title"] = "Edit Subscription Plan";
+    Layout = "_VenueLayout";
+
+    var offerings = ViewBag.Offerings as List<VenueOfferingDto>
+        ?? new List<VenueOfferingDto>();
+}
+
+<div class="max-w-3xl mx-auto p-6">
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-gray-900">Edit Subscription Plan</h1>
+        <p class="text-gray-500 mt-2">Update your subscription plan details.</p>
+    </div>
+
+    <form asp-controller="Venue"
+          asp-action="UpdateSubscriptionPlan"
+          method="post"
+          class="bg-white rounded-xl shadow-sm border p-6 space-y-5">
+
+        @Html.AntiForgeryToken()
+
+        <input type="hidden" name="planId" value="@Model.Id" />
+        <input type="hidden" name="venueId" value="@ViewBag.VenueId" />
+
+        <div>
+            <label class="block font-medium mb-2">Plan Name</label>
+            <input name="Name"
+                   value="@Model.Name"
+                   required
+                   maxlength="100"
+                   class="w-full border rounded-lg px-4 py-3" />
+        </div>
+
+        <div>
+            <label class="block font-medium mb-2">Description</label>
+            <textarea name="Description"
+                      rows="3"
+                      class="w-full border rounded-lg px-4 py-3">@Model.Description</textarea>
+        </div>
+
+        <div>
+            <label class="block font-medium mb-2">Related Service</label>
+            <select name="VenueOfferingId"
+                    class="w-full border rounded-lg px-4 py-3">
+                <option value="">No specific service</option>
+                @foreach (var offering in offerings)
+                {
+                    <option value="@offering.Id"
+                            selected="@(Model.VenueOfferingId == offering.Id)">
+                        @offering.Name
+                    </option>
+                }
+            </select>
+        </div>
+
+        <div>
+            <label class="block font-medium mb-2">Plan Type</label>
+            <select id="planType"
+                    name="PlanType"
+                    class="w-full border rounded-lg px-4 py-3">
+                <option value="0" selected="@(Model.PlanType == 0)">Monthly</option>
+                <option value="1" selected="@(Model.PlanType == 1)">Visit Pack</option>
+            </select>
+        </div>
+
+        <div id="durationField">
+            <label class="block font-medium mb-2">Duration (Days)</label>
+            <input id="durationDays"
+                   type="number"
+                   name="DurationDays"
+                   min="1"
+                   value="@Model.DurationDays"
+                   class="w-full border rounded-lg px-4 py-3" />
+        </div>
+
+        <div id="usesField">
+            <label class="block font-medium mb-2">Total Uses</label>
+            <input id="totalUses"
+                   type="number"
+                   name="TotalUses"
+                   min="1"
+                   value="@Model.TotalUses"
+                   class="w-full border rounded-lg px-4 py-3" />
+        </div>
+
+        <div>
+            <label class="block font-medium mb-2">Price (EGP)</label>
+            <input type="number"
+                   name="Price"
+                   min="0"
+                   step="0.01"
+                   value="@Model.Price"
+                   required
+                   class="w-full border rounded-lg px-4 py-3" />
+        </div>
+
+        <div class="flex items-center gap-3">
+            <input type="checkbox"
+                   id="isActive"
+                   name="IsActive"
+                   value="true"
+                   checked="@Model.IsActive"
+                   class="w-4 h-4" />
+            <input type="hidden" name="IsActive" value="false" />
+            <label for="isActive" class="font-medium">
+                Plan is active
+            </label>
+        </div>
+
+        <div class="flex gap-3 pt-4">
+            <button type="submit"
+                    class="bg-blue-600 text-white px-6 py-3 rounded-lg font-medium">
+                Save Changes
+            </button>
+
+            <a asp-controller="Venue"
+               asp-action="SubscriptionPlans"
+               asp-route-venueId="@ViewBag.VenueId"
+               class="border px-6 py-3 rounded-lg">
+                Cancel
+            </a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        const planType = document.getElementById("planType");
+        const durationField = document.getElementById("durationField");
+        const usesField = document.getElementById("usesField");
+        const durationDays = document.getElementById("durationDays");
+        const totalUses = document.getElementById("totalUses");
+
+        function togglePlanFields() {
+            const isMonthly = planType.value === "0";
+
+            durationField.style.display = isMonthly ? "block" : "none";
+            usesField.style.display = isMonthly ? "none" : "block";
+
+            durationDays.disabled = !isMonthly;
+            totalUses.disabled = isMonthly;
+        }
+
+        planType.addEventListener("change", togglePlanFields);
+        togglePlanFields();
+    </script>
+}

@@ -1,0 +1,128 @@
+@using SmartVenue.Business.Enums
+@model SmartVenue.Business.DTOs.Payments.PaymentDto
+
+@{
+    ViewData["Title"] = "Payment Details";
+    var isPaid = Model.Status == PaymentStatus.Paid;
+    var isRefunded = Model.Status == PaymentStatus.Refunded || Model.Status == PaymentStatus.PartiallyRefunded;
+    var isPending = Model.Status == PaymentStatus.Pending;
+    var isComplete = isPaid || isRefunded;
+    var statusColor = isComplete ? "bg-[#D5F5EF] text-[#0F766E]" : isPending ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-700";
+    var iconColor = isComplete ? "bg-[#D5F5EF] text-[#0F766E]" : isPending ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700";
+}
+
+<main class="min-h-[calc(100vh-8rem)] bg-[#F6F7FB] px-4 py-10 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-3xl">
+        <div class="mb-7 text-center">
+            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-[12px] @iconColor">
+                <i data-lucide="@(isComplete ? "circle-check" : isPending ? "clock-3" : "circle-x")" class="h-7 w-7"></i>
+            </span>
+            <h1 class="mt-4 text-3xl font-bold tracking-tight text-[#0F172A]">Payment details</h1>
+            <p class="mt-2 text-sm text-[#475569]">Review the transaction and its latest confirmed status.</p>
+        </div>
+
+        @if (TempData["PaymentSuccess"] != null)
+        {
+            <div role="status" class="mb-5 rounded-[12px] border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">@TempData["PaymentSuccess"]</div>
+        }
+        @if (TempData["PaymentError"] != null)
+        {
+            <div role="alert" class="mb-5 rounded-[12px] border border-red-200 bg-red-50 p-4 text-sm text-red-800">@TempData["PaymentError"]</div>
+        }
+
+        <section class="overflow-hidden rounded-[12px] border border-[#E2E8F0] bg-white shadow-sm">
+            <div class="border-b border-[#E2E8F0] p-6 sm:p-8">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#64748B]">Payment code</p>
+                        <p class="mt-1 break-all font-mono text-sm font-bold text-[#3341C4]">@Model.PaymentCode</p>
+                    </div>
+                    <span class="inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold @statusColor">
+                        <span class="h-2 w-2 rounded-full @(isComplete ? "bg-[#0F766E]" : isPending ? "bg-amber-500" : "bg-red-500")"></span>
+                        @Model.Status
+                    </span>
+                </div>
+                <div class="mt-6 rounded-[12px] border border-[#E2E8F0] bg-[#F6F7FB] p-5">
+                    <p class="text-sm font-semibold text-[#475569]">Original payment amount</p>
+                    <p class="mt-1 text-3xl font-extrabold text-[#0F172A]">@Model.Amount.ToString("N2") <span class="text-base font-bold text-[#64748B]">@Model.Currency</span></p>
+                </div>
+            </div>
+
+            <div class="p-6 sm:p-8">
+                <h2 class="text-base font-bold text-[#0F172A]">Transaction information</h2>
+                <dl class="mt-4 divide-y divide-[#E2E8F0]">
+                    <div class="flex justify-between gap-4 py-3"><dt class="text-sm text-[#64748B]">Payment ID</dt><dd class="text-sm font-semibold text-[#0F172A]">@Model.Id</dd></div>
+                    @if (Model.BookingId.HasValue)
+                    {
+                        <div class="flex justify-between gap-4 py-3"><dt class="text-sm text-[#64748B]">Booking ID</dt><dd class="text-sm font-semibold text-[#0F172A]">@Model.BookingId</dd></div>
+                    }
+                    @if (Model.CustomerSubscriptionId.HasValue)
+                    {
+                        <div class="flex justify-between gap-4 py-3"><dt class="text-sm text-[#64748B]">Subscription ID</dt><dd class="text-sm font-semibold text-[#0F172A]">@Model.CustomerSubscriptionId</dd></div>
+                    }
+                    <div class="flex justify-between gap-4 py-3"><dt class="text-sm text-[#64748B]">Method</dt><dd class="text-sm font-semibold text-[#0F172A]">@Model.Method</dd></div>
+                    <div class="flex justify-between gap-4 py-3"><dt class="text-sm text-[#64748B]">Created</dt><dd class="text-right text-sm font-semibold text-[#0F172A]">@Model.CreatedAt.ToLocalTime().ToString("MMM d, yyyy · h:mm tt")</dd></div>
+                    <div class="flex justify-between gap-4 py-3"><dt class="text-sm text-[#64748B]">Paid at</dt><dd class="text-right text-sm font-semibold text-[#0F172A]">@(Model.PaidAt.HasValue ? Model.PaidAt.Value.ToLocalTime().ToString("MMM d, yyyy · h:mm tt") : "Not paid yet")</dd></div>
+                </dl>
+
+                @if (Model.Method == PaymentMethod.Online && isPending)
+                {
+                    <div class="mt-6 flex items-start gap-3 rounded-[12px] border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                        <i data-lucide="clock-3" class="mt-0.5 h-5 w-5 shrink-0"></i>
+                        <p>We are waiting for Paymob's signed confirmation. This page will show the payment as complete only after the server verifies the callback.</p>
+                    </div>
+                }
+
+                @if (Model.Method == PaymentMethod.Simulated && isPending)
+                {
+                    <div class="mt-6 rounded-[12px] border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                        <p>Your simulated payment is pending. Confirm it to complete the transaction.</p>
+                        <form asp-controller="Payment" asp-action="Confirm" asp-route-id="@Model.Id" method="post" class="mt-4">
+                            <button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-[12px] bg-[#3341C4] px-5 py-3 font-bold text-white transition hover:bg-[#232F9A]">
+                                <i data-lucide="shield-check" class="h-4 w-4"></i>
+                                Confirm test payment
+                            </button>
+                        </form>
+                    </div>
+                }
+
+                @if (isComplete)
+                {
+                    <div class="mt-6 flex items-start gap-3 rounded-[12px] border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                        <i data-lucide="circle-check" class="mt-0.5 h-5 w-5 shrink-0"></i>
+                        <div>
+                            <p class="font-bold">Payment was confirmed.</p>
+                            @if (Model.Status == PaymentStatus.Refunded)
+                            {
+                                <p class="mt-1">The full amount has been refunded.</p>
+                            }
+                            else if (Model.Status == PaymentStatus.PartiallyRefunded)
+                            {
+                                <p class="mt-1">A partial refund has been processed. The original payment amount above remains unchanged.</p>
+                            }
+                            else if (Model.BookingId.HasValue)
+                            {
+                                <p class="mt-1">Your booking is paid. Its QR ticket is available from My Bookings.</p>
+                            }
+                            else if (Model.CustomerSubscriptionId.HasValue)
+                            {
+                                <p class="mt-1">Your subscription payment is complete. Check My Subscriptions for its status.</p>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <div class="mt-6 flex flex-wrap justify-center gap-5 text-sm font-semibold">
+            @if (Model.BookingId.HasValue)
+            {
+                <a asp-controller="Booking" asp-action="MyBookings" class="text-[#3341C4] transition hover:text-[#232F9A]">View my bookings</a>
+            }
+            @if (Model.CustomerSubscriptionId.HasValue)
+            {
+                <a asp-controller="Subscription" asp-action="MySubscriptions" class="text-[#3341C4] transition hover:text-[#232F9A]">View my subscriptions</a>
+            }
+        </div>
+    </div>
+</main>

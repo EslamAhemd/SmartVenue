@@ -1,0 +1,117 @@
+﻿@model List<SmartVenue.Business.DTOs.Subscriptions.SubscriptionDto>
+
+@{
+    ViewData["Title"] = "My Subscriptions";
+}
+
+<div class="max-w-5xl mx-auto px-4 py-10">
+    <h1 class="text-2xl font-bold text-[#0F172A] mb-2">
+        My Subscriptions
+    </h1>
+
+    <p class="text-sm text-[#64748B] mb-6">
+        View your subscription plans and their current status.
+    </p>
+
+    @if (TempData["SubscriptionError"] != null)
+    {
+        <div class="alert alert-danger mb-4">
+            @TempData["SubscriptionError"]
+        </div>
+    }
+
+    @if (Model == null || !Model.Any())
+    {
+        <div class="p-6 rounded-xl bg-[#F6F7FB] border border-[#E2E8F0] text-sm text-[#475569]">
+            You don't have any subscriptions yet.
+            <a asp-controller="VenueDiscovery"
+               asp-action="Explore"
+               class="text-[#0F766E] font-semibold hover:underline">
+                Explore venues
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="grid md:grid-cols-2 gap-4">
+            @foreach (var subscription in Model)
+            {
+                <div class="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h2 class="font-bold text-[#0F172A]">
+                                @subscription.PlanName
+                            </h2>
+                            <p class="text-xs text-[#64748B] mt-1">
+                                @subscription.VenueName
+                            </p>
+                        </div>
+
+                        <span class="px-3 py-1 rounded-full text-xs font-semibold
+                            @(subscription.Status == "Active" ? "bg-green-100 text-green-700" :
+  subscription.Status == "PendingPayment" ? "bg-amber-100 text-amber-700" :
+  "bg-slate-100 text-slate-600")">
+                            @subscription.Status
+                        </span>
+                    </div>
+
+                    <div class="text-sm text-[#475569] space-y-1">
+                        <p>
+                            Amount:
+                            <strong class="text-[#0F766E]">
+                                @subscription.PricePaid.ToString("N2") EGP
+                            </strong>
+                        </p>
+
+                        @if (subscription.StartsAt.HasValue)
+                        {
+                            <p>Starts: @subscription.StartsAt.Value.ToLocalTime().ToString("g")</p>
+                        }
+
+                        @if (subscription.ExpiresAt.HasValue)
+                        {
+                            <p>Expires: @subscription.ExpiresAt.Value.ToLocalTime().ToString("g")</p>
+                        }
+
+                        @if (subscription.RemainingUses.HasValue)
+                        {
+                            <p>Remaining visits: @subscription.RemainingUses</p>
+                        }
+                    </div>
+
+                    @if (subscription.Status == "PendingPayment")
+                    {
+                        <p class="text-xs text-amber-700 border-t border-[#E2E8F0] pt-3">
+                            Waiting for payment confirmation.
+                        </p>
+                    }
+                    else if (subscription.Status == "Active")
+                    {
+                        <div class="border-t border-[#E2E8F0] pt-3 flex items-center justify-end">
+                            @if (subscription.QrTicketId.HasValue)
+                            {
+                                <a asp-controller="Qr" asp-action="Details" asp-route-id="@subscription.QrTicketId.Value"
+                                   class="px-4 py-2 bg-[#3341C4] hover:bg-[#232F9A] text-white text-xs font-semibold rounded-[10px] transition inline-flex items-center gap-1.5">
+                                    <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                                    <span>View Ticket Status</span>
+                                </a>
+                            }
+                            else
+                            {
+                                <form asp-controller="Qr" asp-action="GenerateSubscription" method="post" class="inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="customerSubscriptionId" value="@subscription.Id" />
+                                    <button type="submit"
+                                            class="px-4 py-2 bg-[#0F766E] hover:opacity-90 text-white text-xs font-semibold rounded-[10px] transition inline-flex items-center gap-1.5">
+                                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                                        <span>Generate QR Pass</span>
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>

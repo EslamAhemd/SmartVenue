@@ -1,0 +1,126 @@
+﻿@using System.Security.Claims
+@model SmartVenue.Business.DTOs.Support.SupportTicketDto
+@{
+    ViewData["Title"] = $"Ticket {Model.TicketCode}";
+
+    var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var isCreator = Model.CreatedByUserId.ToString() == currentUserId;
+    var isClosed = string.Equals(Model.Status, "Closed", StringComparison.OrdinalIgnoreCase);
+    var isResolved = string.Equals(Model.Status, "Resolved", StringComparison.OrdinalIgnoreCase);
+
+    var statusBadge = Model.Status?.ToLower() switch
+    {
+        "open" => "bg-amber-50 text-amber-800",
+        "replied" => "bg-[#E8EAFB] text-[#3341C4]",
+        "resolved" => "bg-[#D5F5EF] text-[#0F766E]",
+        _ => "bg-slate-100 text-[#475569]"
+    };
+}
+
+<section class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    <a asp-controller="Support" asp-action="Index" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475569] hover:text-[#0F172A] mb-6">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Back to My Tickets</span>
+    </a>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="mb-4 p-3 rounded-[12px] bg-[#D5F5EF] text-[#0F766E] text-sm">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="mb-4 p-3 rounded-[12px] bg-[#FEE2E2] text-[#991B1B] text-sm">@TempData["Error"]</div>
+    }
+
+    <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
+        <div class="border-b border-[#E2E8F0] pb-5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="font-mono text-xs font-bold text-[#3341C4] bg-[#E8EAFB] px-2.5 py-1 rounded-[6px]">@Model.TicketCode</span>
+                <span class="px-3 py-1 rounded-full text-xs font-semibold @statusBadge">@Model.Status</span>
+            </div>
+            <h1 class="text-[22px] font-bold text-[#0F172A] mt-3">@Model.Subject</h1>
+            <p class="text-xs text-[#475569] mt-1">
+                @Model.Type · Sent to @Model.RoutedTo · @Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")
+            </p>
+        </div>
+        <div class="space-y-3">
+            @foreach (var m in Model.Messages)
+            {
+                var mine = m.SenderUserId.ToString() == currentUserId;
+
+                <div class="flex @(mine ? "justify-end" : "justify-start")">
+                    <div class="max-w-[85%] p-3.5 rounded-[12px] border @(mine ? "bg-[#E8EAFB] border-[#3341C4]/20" : "bg-[#F6F7FB] border-[#E2E8F0]")">
+
+                        <div class="text-xs font-semibold text-[#0F172A]">
+                            @(mine ? "You" : m.SenderName)
+                        </div>
+
+                        <p class="text-sm text-[#0F172A] mt-1 whitespace-pre-line">
+                            @m.Body
+                        </p>
+
+                        @foreach (var a in Model.Attachments.Where(a => a.MessageId == m.Id))
+                        {
+                            <a href="@a.StoragePath" target="_blank" rel="noopener" class="block mt-2">
+                                <img src="@a.StoragePath" alt="@a.FileName"
+                                     class="max-h-40 rounded-[8px] border border-[#E2E8F0]" />
+                            </a>
+                        }
+
+                        <div class="text-[11px] text-[#475569] mt-1.5">
+                            @m.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")
+                        </div>
+
+                    </div>
+                </div>
+            }
+        </div>
+
+        @* Assign Form هنا، بعد نهاية foreach *@
+        @if (!isCreator)
+        {
+            <form asp-controller="Support" asp-action="Assign"
+                  asp-route-id="@Model.Id" method="post" class="flex gap-2">
+                <input type="number" name="assigneeUserId" min="1" required
+                       placeholder="Assignee user ID"
+                       class="px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm" />
+                <button type="submit"
+                        class="px-5 py-2.5 bg-white border border-[#E2E8F0] text-sm font-semibold rounded-[12px]">
+                    Assign
+                </button>
+            </form>
+        }
+
+        @if (!isClosed)
+        {
+            <form asp-controller="Support" asp-action="Reply" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="space-y-3 pt-4 border-t border-[#E2E8F0]">
+                <textarea name="body" rows="3" maxlength="2000" required placeholder="Write your reply..."
+                          class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]"></textarea>
+                <input type="file" name="image" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs text-[#475569]" />
+                <button type="submit" class="px-5 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition">
+                    Send Reply
+                </button>
+            </form>
+
+            <div class="flex flex-wrap gap-3">
+                @if (!isCreator && !isResolved)
+                {
+                    <form asp-controller="Support" asp-action="ChangeStatus" asp-route-id="@Model.Id" method="post">
+                        <input type="hidden" name="status" value="Resolved" />
+                        <button type="submit" class="px-5 py-2.5 bg-[#D5F5EF] hover:bg-[#0F766E] text-[#0F766E] hover:text-white text-sm font-semibold rounded-[12px] transition">
+                            Mark as Resolved
+                        </button>
+                    </form>
+                }
+
+                <form asp-controller="Support" asp-action="ChangeStatus" asp-route-id="@Model.Id" method="post"
+                      onsubmit="return confirm('Close this ticket? You will not be able to reply after that.');">
+                    <input type="hidden" name="status" value="Closed" />
+                    <button type="submit" class="px-5 py-2.5 bg-white border border-red-200 hover:bg-red-50 text-red-600 text-sm font-semibold rounded-[12px] transition">
+                        Close Ticket
+                    </button>
+                </form>
+            </div>
+        }
+    </div>
+</section>

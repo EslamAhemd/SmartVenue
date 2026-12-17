@@ -1,0 +1,39 @@
+﻿@model SmartVenue.Web.ViewModels.Review.CreateReviewViewModel
+@{
+    ViewData["Title"] = "Write a Review";
+}
+
+<section class="max-w-lg mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 sm:p-8 space-y-5">
+        <h1 class="text-2xl font-bold text-[#0F172A]">Write a Review</h1>
+
+        <form asp-controller="Review" asp-action="Create" method="post" class="space-y-4">
+            <div asp-validation-summary="All" class="text-xs text-red-600 empty:hidden"></div>
+            <input type="hidden" asp-for="VenueId" />
+            <input type="hidden" asp-for="VisitId" />
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1.5">Your rating</label>
+                <div class="flex flex-wrap gap-4">
+                    @for (int i = 1; i <= 5; i++)
+                    {
+                        <label class="flex items-center gap-1.5 text-sm">
+                            <input type="radio" asp-for="Rating" value="@i" class="accent-[#3341C4]" />
+                            <span>@i ★</span>
+                        </label>
+                    }
+                </div>
+            </div>
+
+            <div>
+                <label asp-for="Comment" class="block text-xs font-semibold text-[#475569] mb-1.5">Comment (optional)</label>
+                <textarea asp-for="Comment" rows="4" maxlength="1000"
+                          class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]"></textarea>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white font-semibold text-sm rounded-[12px] transition">
+                Publish Review
+            </button>
+        </form>
+    </div>
+</section>

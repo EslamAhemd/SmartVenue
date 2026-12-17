@@ -1,0 +1,74 @@
+﻿@using SmartVenue.Business.DTOs.Support
+@using SmartVenue.Business.Enums
+@model IEnumerable<SupportContactChannelDto>
+@{
+    ViewData["Title"] = "Contact Channels";
+    var venueId = ViewBag.VenueId as int?;
+}
+
+<section class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    @if (TempData["Success"] != null)
+    {
+        <div class="mb-4 p-3 rounded-[12px] bg-[#D5F5EF] text-[#0F766E] text-sm">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="mb-4 p-3 rounded-[12px] bg-[#FEE2E2] text-[#991B1B] text-sm">@TempData["Error"]</div>
+    }
+
+    <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
+        <div class="border-b border-[#E2E8F0] pb-4">
+            <h1 class="text-2xl font-bold text-[#0F172A]">Contact Channels</h1>
+            <p class="text-sm text-[#475569] mt-1">Links shown on the "Contact us" page</p>
+        </div>
+
+        <div class="space-y-2">
+            @foreach (var c in Model)
+            {
+                <div class="flex items-center justify-between gap-3 p-3.5 rounded-[12px] border border-[#E2E8F0]">
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-[#0F172A]">@c.ChannelType @(c.VenueId == null ? "(platform)" : "")</div>
+                        <div class="text-xs text-[#475569] truncate">@c.Url</div>
+                    </div>
+
+                    @if (c.VenueId == venueId)
+                    {
+                        <form asp-controller="Support" asp-action="SaveChannel" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="Id" value="@c.Id" />
+                            <input type="hidden" name="VenueId" value="@c.VenueId" />
+                            <input type="hidden" name="ChannelType" value="@((int)c.ChannelType)" />
+                            <input type="hidden" name="Url" value="@c.Url" />
+                            <input type="hidden" name="Purpose" value="@c.Purpose" />
+                            <input type="hidden" name="IsActive" value="false" />
+                            <button type="submit" class="px-3 py-1.5 text-xs font-semibold text-red-600 border border-red-200 hover:bg-red-50 rounded-[10px] transition">
+                                Deactivate
+                            </button>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
+
+        <form asp-controller="Support" asp-action="SaveChannel" method="post" class="space-y-3 pt-4 border-t border-[#E2E8F0]">
+            @Html.AntiForgeryToken()
+            <h3 class="text-sm font-bold text-[#0F172A]">Add a channel</h3>
+            <input type="hidden" name="Id" value="0" />
+            <input type="hidden" name="VenueId" value="@venueId" />
+            <input type="hidden" name="IsActive" value="true" />
+
+            <select name="ChannelType" asp-items="Html.GetEnumSelectList<ContactChannelType>()"
+                    class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm bg-white outline-none focus:border-[#3341C4]"></select>
+
+            <input name="Url" required placeholder="https://wa.me/20100..., tel:+20..., mailto:..."
+                   class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" />
+
+            <input name="Purpose" placeholder="Purpose (optional)"
+                   class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" />
+
+            <button type="submit" class="w-full py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white font-semibold text-sm rounded-[12px] transition">
+                Save Channel
+            </button>
+        </form>
+    </div>
+</section>

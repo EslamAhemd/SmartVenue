@@ -1,0 +1,210 @@
+@model List<SmartVenue.Business.DTOs.Venue.VenueSessionDto>
+@{
+    Layout = "_VenueLayout";
+    ViewData["Title"] = "Sessions & Schedule";
+    var venue = ViewBag.Venue as SmartVenue.Business.DTOs.Venue.VenueDetailsDto;
+    var venueId = ViewBag.VenueId as int? ?? venue?.Id ?? 0;
+    var offerings = ViewBag.Offerings as List<SmartVenue.Business.DTOs.Venue.VenueOfferingDto> ?? new();
+    var occurrences = ViewBag.Occurrences as List<SmartVenue.Business.DTOs.Venue.SessionOccurrenceDto> ?? new();
+    ViewData["ActiveTab"] = "Sessions";
+    ViewData["IsPublished"] = venue?.Status == SmartVenue.Business.Enums.VenueStatus.Published;
+}
+
+<div class="min-h-screen flex bg-[#F6F7FB]">
+    <partial name="~/Views/Venue/_OwnerSidebar.cshtml" model="@venueId" />
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-6 sm:p-8 max-w-6xl mx-auto fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-[28px] font-bold text-[#0F172A]">Sessions & Schedule</h1>
+                <p class="text-sm text-[#475569]">Daily time slots and per-session booking limits for <span class="font-semibold text-[#0F172A]">@(venue?.Name ?? "My Venue")</span></p>
+            </div>
+            <button type="button" onclick="document.getElementById('new-session-modal').classList.remove('hidden')" class="px-5 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition flex items-center gap-2 self-start sm:self-auto shadow-xs">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>New Session</span>
+            </button>
+        </div>
+
+        <!-- Master Sessions Table -->
+        <div class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden mb-8">
+            <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+                <h3 class="text-base font-bold text-[#0F172A]">Configured Session Templates</h3>
+                <span class="text-xs text-[#475569]">@(Model?.Count ?? 0) sessions</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-start border-collapse">
+                    <thead>
+                        <tr class="bg-[#F6F7FB] border-b border-[#E2E8F0] text-[13px] font-semibold text-[#475569]">
+                            <th class="py-3.5 px-6 text-start">Session Name</th>
+                            <th class="py-3.5 px-6 text-start">Time Slot</th>
+                            <th class="py-3.5 px-6 text-start">Capacity</th>
+                            <th class="py-3.5 px-6 text-start">Status</th>
+                            <th class="py-3.5 px-6 text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#E2E8F0] text-sm">
+                        @if (Model == null || Model.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="5" class="py-8 px-6 text-center text-[#475569]">
+                                    <p class="font-medium">No sessions scheduled yet.</p>
+                                    <p class="text-xs text-[#475569] mt-1">Click "New Session" above to define time slots.</p>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var s in Model)
+                            {
+                                <tr class="hover:bg-[#F6F7FB]/60 transition">
+                                    <td class="py-4 px-6 font-semibold text-[#0F172A]">
+                                        <div>@s.Name</div>
+                                        <div class="text-xs font-normal text-[#475569]">@s.OfferingName</div>
+                                    </td>
+                                    <td class="py-4 px-6 text-[#475569] font-medium">@s.StartTime.ToString("HH:mm") - @s.EndTime.ToString("HH:mm")</td>
+                                    <td class="py-4 px-6 font-semibold">@s.DefaultCapacity spots</td>
+                                    <td class="py-4 px-6">
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold @(s.IsActive ? "bg-[#D5F5EF] text-[#0F766E]" : "bg-slate-100 text-[#475569]")">
+                                            @(s.IsActive ? "Active" : "Paused")
+                                        </span>
+                                    </td>
+                                    <td class="py-4 px-6 text-end">
+                                        <div class="flex items-center justify-end gap-2">
+                                            <form asp-controller="VenueSession" asp-action="GenerateOccurrences" method="post" class="inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="sessionId" value="@s.Id" />
+                                                <input type="hidden" name="venueId" value="@venueId" />
+                                                <input type="hidden" name="daysAhead" value="7" />
+                                                <button type="submit" class="px-3 py-1.5 bg-[#E8EAFB] text-[#3341C4] hover:bg-[#3341C4] hover:text-white rounded-[8px] text-xs font-semibold transition" title="Generate occurrences for next 7 days">
+                                                    +7 Days Slots
+                                                </button>
+                                            </form>
+                                            <form asp-controller="VenueSession" asp-action="Delete" method="post" class="inline" onsubmit="return confirm('Delete this session?');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@s.Id" />
+                                                <input type="hidden" name="venueId" value="@venueId" />
+                                                <button type="submit" class="p-1.5 text-red-600 hover:bg-red-50 rounded-[8px] transition" title="Delete session">
+                                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Today's Schedule (Session Occurrences) -->
+        <div class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-[#0F172A]">Today's Live Schedule</h3>
+                    <p class="text-xs text-[#475569]">Active gate slots for check-in and reservations</p>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-[#D5F5EF] text-[#0F766E] text-xs font-semibold">Live Gates</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-start border-collapse">
+                    <thead>
+                        <tr class="bg-[#F6F7FB] border-b border-[#E2E8F0] text-[13px] font-semibold text-[#475569]">
+                            <th class="py-3.5 px-6 text-start">Slot Start</th>
+                            <th class="py-3.5 px-6 text-start">Session</th>
+                            <th class="py-3.5 px-6 text-start">Booked / Total</th>
+                            <th class="py-3.5 px-6 text-start">Available</th>
+                            <th class="py-3.5 px-6 text-start">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#E2E8F0] text-sm">
+                        @if (occurrences.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="5" class="py-8 px-6 text-center text-[#475569]">
+                                    <p>No slot occurrences generated for today yet.</p>
+                                    <p class="text-xs text-[#475569] mt-1">Click "+7 Days Slots" on any session template above to populate slots.</p>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var occ in occurrences)
+                            {
+                                <tr class="hover:bg-[#F6F7FB]/60 transition">
+                                    <td class="py-4 px-6 font-mono font-medium text-[#0F172A]">@occ.StartAt.ToString("HH:mm")</td>
+                                    <td class="py-4 px-6 font-semibold text-[#0F172A]">@occ.SessionName</td>
+                                    <td class="py-4 px-6">@occ.ReservedCount / @occ.Capacity</td>
+                                    <td class="py-4 px-6 font-semibold text-[#0F766E]">@occ.AvailableCapacity spots</td>
+                                    <td class="py-4 px-6">
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#D5F5EF] text-[#0F766E]">Open</span>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Modal: New Session (styled identically to smartvenue_platform.html lines 210-239) -->
+<div id="new-session-modal" class="fixed inset-0 bg-[#0F172A]/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-[12px] max-w-md w-full shadow-2xl border border-[#E2E8F0] overflow-hidden fade-in">
+        <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+            <h3 class="text-base font-bold text-[#0F172A]">Create New Session</h3>
+            <button type="button" onclick="document.getElementById('new-session-modal').classList.add('hidden')" class="text-[#475569] hover:text-[#0F172A]">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        <form asp-controller="VenueSession" asp-action="Create" method="post" class="p-6 space-y-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="VenueId" value="@venueId" />
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Session Name</label>
+                <input type="text" name="Name" required placeholder="e.g. Night Lap Swim, Morning HIIT" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Associated Service / Offering</label>
+                <select name="VenueOfferingId" required class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+                    @if (offerings.Count == 0)
+                    {
+                        <option value="" disabled selected>-- Please add a Service first --</option>
+                    }
+                    else
+                    {
+                        @foreach (var off in offerings)
+                        {
+                            <option value="@off.Id">@off.Name (@off.BasePrice.ToString("N0") EGP)</option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-[#475569] mb-1">Start Time</label>
+                    <input type="time" name="StartTime" value="20:00" required class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#475569] mb-1">End Time</label>
+                    <input type="time" name="EndTime" value="21:30" required class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Max Capacity (Per slot)</label>
+                <input type="number" name="DefaultCapacity" value="20" min="1" max="1000" required class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+            </div>
+
+            <div class="pt-2 flex gap-3">
+                <button type="button" onclick="document.getElementById('new-session-modal').classList.add('hidden')" class="flex-1 py-2.5 border border-[#E2E8F0] text-[#475569] font-semibold rounded-[12px] text-sm">Cancel</button>
+                <button type="submit" class="flex-1 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white font-semibold rounded-[12px] text-sm shadow-xs">Publish Session</button>
+            </div>
+        </form>
+    </div>
+</div>

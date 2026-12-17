@@ -1,0 +1,144 @@
+﻿@model SmartVenue.Web.ViewModels.Venue.PublicHomeViewModel
+@{
+    ViewData["Title"] = "Find a venue. Book a session. Walk in with a QR.";
+}
+
+<!-- Hero Section -->
+<section class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-14 fade-in">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <div class="lg:col-span-7 space-y-6">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E8EAFB] text-[#3341C4] text-[13px] font-semibold">
+                <span class="w-2 h-2 rounded-full bg-[#0F766E]"></span> Real-time occupancy & instant passes
+            </div>
+            <h1 class="text-[36px] sm:text-[44px] font-bold text-[#0F172A] leading-[1.2] tracking-tight">
+                Find a venue. Book a session. Walk in with a QR.
+            </h1>
+            <p class="text-[16px] text-[#475569] max-w-xl leading-[1.6]">
+                SmartVenue connects pools, gyms, cinemas, and sports clubs with live headcount visibility and instant booking.
+            </p>
+
+            <form method="get" asp-controller="VenueDiscovery" asp-action="Explore" class="bg-white p-2 rounded-[12px] border border-[#E2E8F0] shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2 max-w-2xl">
+                <div class="flex-1 px-3 py-1.5 border-b sm:border-b-0 sm:border-e border-[#E2E8F0]">
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-[#0F172A]">What</label>
+                    <input type="text" name="what" value="@Model?.SearchWhat" placeholder="Pool, gym, cinema..." class="w-full text-sm text-[#0F172A] placeholder-[#475569] outline-none bg-transparent mt-0.5">
+                </div>
+                <div class="flex-1 px-3 py-1.5">
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-[#0F172A]">Where</label>
+                    <input type="text" name="where" value="@Model?.SearchWhere" placeholder="Cairo, Alexandria, Giza..." class="w-full text-sm text-[#0F172A] placeholder-[#475569] outline-none bg-transparent mt-0.5">
+                </div>
+                <button type="submit" class="px-6 py-3.5 bg-[#3341C4] hover:bg-[#232F9A] text-white font-semibold text-sm rounded-[12px] transition flex items-center justify-center gap-2">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                    <span>Search</span>
+                </button>
+            </form>
+        </div>
+
+        <div class="lg:col-span-5">
+            <div class="relative rounded-[12px] overflow-hidden border border-[#E2E8F0] shadow-md aspect-[4/3] bg-slate-200">
+                @{
+                    var heroVenue = Model?.FeaturedVenues?.FirstOrDefault();
+                    var defaultHeroImage = heroVenue?.VenueType switch
+                    {
+                        SmartVenue.Business.Enums.VenueType.Cinema => "/images/venues/cinema2.jpg",
+                        SmartVenue.Business.Enums.VenueType.SwimmingPool => "/images/venues/swimming-pool2.jpg",
+                        SmartVenue.Business.Enums.VenueType.Gym => "/images/venues/gym2.jpg",
+                        SmartVenue.Business.Enums.VenueType.GamingCenter => "/images/venues/cafe.jpg",
+                        SmartVenue.Business.Enums.VenueType.SportsClub => "/images/venues/gym2.jpg",
+                        _ => "/images/venues/cinema2.jpg"
+                    };
+                    var heroImage = !string.IsNullOrWhiteSpace(heroVenue?.PrimaryImageUrl)
+                        ? heroVenue.PrimaryImageUrl
+                        : defaultHeroImage;
+                }
+                <img src="@heroImage" alt="@(heroVenue?.Name ?? "SmartVenue")" onerror="this.onerror=null;this.src='@defaultHeroImage';" class="w-full h-full object-cover">
+
+                <div class="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-xs p-3.5 rounded-[12px] border border-[#E2E8F0] flex items-center justify-between shadow-sm">
+                    <div>
+                        <p class="text-xs font-semibold text-[#475569]">@(heroVenue != null ? $"{heroVenue.Name} · Live" : "SmartVenue · Live")</p>
+                        <p class="text-sm font-bold text-[#0F172A]">@(heroVenue != null ? $"{heroVenue.InsideNow} / {heroVenue.TotalCapacity} spots inside" : "Live capacity tracking")</p>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#D5F5EF] text-[#0F766E]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#0F766E] animate-pulse"></span>
+                        @(heroVenue != null ? $"{heroVenue.OccupancyPercentage}% Full" : "Live")
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Category Cards Section -->
+<section class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <a asp-controller="VenueDiscovery" asp-action="Explore" asp-route-category="Swimming Pools" class="bg-white p-5 rounded-[12px] border border-[#E2E8F0] hover:border-[#3341C4] transition text-start flex items-center gap-4 group">
+            <div class="w-11 h-11 rounded-[12px] bg-[#E8EAFB] text-[#3341C4] group-hover:bg-[#3341C4] group-hover:text-white flex items-center justify-center transition shrink-0">
+                <i data-lucide="waves" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h3 class="font-semibold text-[15px] text-[#0F172A]">Swimming Pools</h3>
+                <p class="text-[13px] text-[#475569]">Lap & leisure pools</p>
+            </div>
+        </a>
+
+        <a asp-controller="VenueDiscovery" asp-action="Explore" asp-route-category="Gyms" class="bg-white p-5 rounded-[12px] border border-[#E2E8F0] hover:border-[#3341C4] transition text-start flex items-center gap-4 group">
+            <div class="w-11 h-11 rounded-[12px] bg-[#E8EAFB] text-[#3341C4] group-hover:bg-[#3341C4] group-hover:text-white flex items-center justify-center transition shrink-0">
+                <i data-lucide="dumbbell" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h3 class="font-semibold text-[15px] text-[#0F172A]">Gyms</h3>
+                <p class="text-[13px] text-[#475569]">Fitness & training</p>
+            </div>
+        </a>
+
+        <a asp-controller="VenueDiscovery" asp-action="Explore" asp-route-category="Cinemas" class="bg-white p-5 rounded-[12px] border border-[#E2E8F0] hover:border-[#3341C4] transition text-start flex items-center gap-4 group">
+            <div class="w-11 h-11 rounded-[12px] bg-[#E8EAFB] text-[#3341C4] group-hover:bg-[#3341C4] group-hover:text-white flex items-center justify-center transition shrink-0">
+                <i data-lucide="film" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h3 class="font-semibold text-[15px] text-[#0F172A]">Cinemas</h3>
+                <p class="text-[13px] text-[#475569]">IMAX & screenings</p>
+            </div>
+        </a>
+
+        <a asp-controller="VenueDiscovery" asp-action="Explore" asp-route-category="Sports Clubs" class="bg-white p-5 rounded-[12px] border border-[#E2E8F0] hover:border-[#3341C4] transition text-start flex items-center gap-4 group">
+            <div class="w-11 h-11 rounded-[12px] bg-[#E8EAFB] text-[#3341C4] group-hover:bg-[#3341C4] group-hover:text-white flex items-center justify-center transition shrink-0">
+                <i data-lucide="trophy" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h3 class="font-semibold text-[15px] text-[#0F172A]">Sports Clubs</h3>
+                <p class="text-[13px] text-[#475569]">Tennis, padel & courts</p>
+            </div>
+        </a>
+    </div>
+</section>
+
+<!-- Featured Venues Section -->
+<section class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h2 class="text-[28px] font-bold text-[#0F172A]">Featured Venues</h2>
+            <p class="text-sm text-[#475569]">Popular places with verified live check-in availability</p>
+        </div>
+        <a asp-controller="VenueDiscovery" asp-action="Explore" class="text-sm font-semibold text-[#3341C4] hover:text-[#232F9A] flex items-center gap-1">
+            <span>View all venues</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        @if (Model == null || Model.FeaturedVenues.Count == 0)
+        {
+            <div class="col-span-3 bg-white p-8 rounded-[12px] border border-[#E2E8F0] text-center">
+                <p class="text-sm text-[#475569]">No venues published yet. Partner with SmartVenue to list your facility.</p>
+                <a asp-controller="VenueJoinRequest" asp-action="Create" class="mt-4 inline-block px-4 py-2 bg-[#3341C4] text-white text-sm font-semibold rounded-[12px]">Add Your Venue</a>
+            </div>
+        }
+        else
+        {
+            @foreach (var v in Model.FeaturedVenues)
+            {
+                <partial name="_VenueCard" model="v" />
+            }
+        }
+    </div>
+</section>

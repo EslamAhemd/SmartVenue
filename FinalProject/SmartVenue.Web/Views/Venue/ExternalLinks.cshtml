@@ -1,0 +1,104 @@
+@using SmartVenue.Business.Enums
+@model List<SmartVenue.Business.DTOs.Venue.ExternalBookingLinkDto>
+@{
+    Layout = "_VenueLayout";
+    ViewData["Title"] = "External Booking Links";
+    var venue = ViewBag.Venue as SmartVenue.Business.DTOs.Venue.VenueDetailsDto;
+    var venueId = ViewBag.VenueId as int? ?? venue?.Id ?? 0;
+    ViewData["ActiveTab"] = "ExternalLinks";
+    ViewData["IsPublished"] = venue?.Status == VenueStatus.Published;
+}
+
+<div class="min-h-screen flex bg-[#F6F7FB]">
+    <partial name="_OwnerSidebar" model="@venueId" />
+
+    <main class="flex-1 p-6 sm:p-8 max-w-4xl mx-auto fade-in space-y-6">
+        <div>
+            <h1 class="text-[28px] font-bold text-[#0F172A]">External Booking Links</h1>
+            <p class="text-sm text-[#475569]">Manage official external booking URLs for unpartnered / third-party reservation redirection for <span class="font-semibold text-[#0F172A]">@(venue?.Name ?? "My Venue")</span>.</p>
+        </div>
+
+        @if (venue != null && !venue.IsContracted && !Model.Any(l => l.IsVerified && l.IsActive))
+        {
+            <div class="p-4 rounded-[12px] bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2.5">
+                <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 text-amber-600"></i>
+                <span>This venue is currently Unpartnered. Add and verify an official external booking link so visitors can book via the "Book Now" button.</span>
+            </div>
+        }
+
+        <form asp-controller="Venue" asp-action="AddExternalLink" method="post" class="bg-white p-6 rounded-[12px] border border-[#E2E8F0] space-y-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="VenueId" value="@venueId" />
+            <input type="hidden" name="IsActive" value="true" />
+            <h3 class="text-base font-bold text-[#0F172A]">Add Official Booking Link</h3>
+
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-[#475569] mb-1.5">Platform / Label</label>
+                    <input type="text" name="Label" required placeholder="e.g., Official Website, Eventbrite, Booky" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#475569] mb-1.5">Booking URL</label>
+                    <input type="url" name="Url" required placeholder="https://booking.example.com/venue" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" />
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+                <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#475569] cursor-pointer">
+                    <input type="checkbox" name="IsVerified" value="true" checked class="rounded text-[#3341C4]" />
+                    <span>Mark as Official Verified Link</span>
+                </label>
+
+                <button type="submit" class="px-5 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white font-semibold text-sm rounded-[12px] transition flex items-center gap-1.5">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Add Link</span>
+                </button>
+            </div>
+        </form>
+
+        <div class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#E2E8F0]">
+                <h3 class="text-base font-bold text-[#0F172A]">Configured Links (@Model.Count)</h3>
+            </div>
+
+            @if (Model.Count == 0)
+            {
+                <div class="p-8 text-center text-sm text-[#475569]">No external booking links added yet.</div>
+            }
+            else
+            {
+                <div class="divide-y divide-[#E2E8F0]">
+                    @foreach (var link in Model)
+                    {
+                        <div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold text-sm text-[#0F172A]">@(string.IsNullOrWhiteSpace(link.Label) ? "Official Website" : link.Label)</span>
+                                    @if (link.IsVerified)
+                                    {
+                                        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#D5F5EF] text-[#0F766E]">Official Verified</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">Unverified</span>
+                                    }
+                                </div>
+                                <a href="@link.Url" target="_blank" rel="noopener noreferrer" class="text-xs text-[#3341C4] hover:underline break-all mt-1 inline-block">@link.Url</a>
+                            </div>
+
+                            <form asp-controller="Venue" asp-action="VerifyExternalLink" method="post" class="shrink-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="linkId" value="@link.Id" />
+                                <input type="hidden" name="venueId" value="@venueId" />
+                                <input type="hidden" name="isVerified" value="@((!link.IsVerified).ToString().ToLowerInvariant())" />
+                                <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-[10px] border transition @(link.IsVerified ? "border-[#E2E8F0] text-[#475569] hover:bg-[#F6F7FB]" : "border-[#0F766E] bg-[#D5F5EF] text-[#0F766E] hover:opacity-90")">
+                                    @(link.IsVerified ? "Unverify Link" : "Verify Link")
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </main>
+</div>

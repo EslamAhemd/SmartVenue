@@ -1,0 +1,76 @@
+@using SmartVenue.Business.Enums
+@model IReadOnlyList<SmartVenue.Business.DTOs.Administration.VenueJoinRequestDto>
+@{
+    ViewData["Title"] = "My Venue Requests";
+}
+
+<section class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div>
+            <h1 class="text-[28px] font-bold text-[#0F172A]">My Venue Join Requests</h1>
+            <p class="text-sm text-[#475569]">Track the review status of your submitted venues</p>
+        </div>
+        <a asp-controller="VenueJoinRequest" asp-action="Create" class="px-5 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white font-semibold text-sm rounded-[12px] transition inline-flex items-center gap-2 self-start">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>New Venue Request</span>
+        </a>
+    </div>
+
+    @if (Model == null || Model.Count == 0)
+    {
+        <div class="bg-white p-12 rounded-[12px] border border-[#E2E8F0] text-center">
+            <div class="w-12 h-12 rounded-full bg-[#E8EAFB] text-[#3341C4] flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="building-2" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-[#0F172A]">No requests submitted yet</h3>
+            <p class="text-sm text-[#475569] mt-1">Want to list your venue on SmartVenue? Submit a request and our team will review it.</p>
+            <a asp-controller="VenueJoinRequest" asp-action="Create" class="mt-4 inline-block px-5 py-2.5 bg-[#3341C4] text-white text-sm font-semibold rounded-[12px]">Add My Venue</a>
+        </div>
+    }
+    else
+    {
+        <div class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-start border-collapse">
+                    <thead>
+                        <tr class="bg-[#F6F7FB] border-b border-[#E2E8F0] text-[13px] font-semibold text-[#475569]">
+                            <th class="py-3.5 px-6 text-start">Venue Name</th>
+                            <th class="py-3.5 px-6 text-start">Category</th>
+                            <th class="py-3.5 px-6 text-start">Location</th>
+                            <th class="py-3.5 px-6 text-start">Submitted</th>
+                            <th class="py-3.5 px-6 text-start">Status</th>
+                            <th class="py-3.5 px-6 text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#E2E8F0] text-sm">
+                        @foreach (var req in Model)
+                        {
+                            var badgeClass = req.Status switch
+                            {
+                                VenueJoinRequestStatus.Approved => "bg-[#D5F5EF] text-[#0F766E]",
+                                VenueJoinRequestStatus.Rejected => "bg-[#FEE2E2] text-[#991B1B]",
+                                VenueJoinRequestStatus.NeedsMoreInformation => "bg-amber-100 text-amber-800",
+                                VenueJoinRequestStatus.UnderReview => "bg-[#E8EAFB] text-[#3341C4]",
+                                _ => "bg-slate-100 text-[#475569]"
+                            };
+                            <tr class="hover:bg-[#F6F7FB]/60 transition">
+                                <td class="py-4 px-6 font-semibold text-[#0F172A]">@req.VenueName</td>
+                                <td class="py-4 px-6 text-[#475569]">@req.VenueType</td>
+                                <td class="py-4 px-6 text-[#475569]">@req.City</td>
+                                <td class="py-4 px-6 text-[#475569]">@req.CreatedAt.ToString("dd MMM yyyy")</td>
+                                <td class="py-4 px-6">
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold @badgeClass">@req.Status</span>
+                                </td>
+                                <td class="py-4 px-6 text-end">
+                                    <a asp-controller="VenueJoinRequest" asp-action="Details" asp-route-id="@req.Id" class="px-3.5 py-1.5 bg-white border border-[#E2E8F0] hover:border-[#3341C4] text-[#0F172A] rounded-[8px] text-xs font-semibold transition">
+                                        View
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</section>

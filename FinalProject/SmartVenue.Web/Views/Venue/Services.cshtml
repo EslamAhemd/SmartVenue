@@ -1,0 +1,125 @@
+@model List<SmartVenue.Business.DTOs.Venue.VenueOfferingDto>
+@{
+    Layout = "_VenueLayout";
+    ViewData["Title"] = "Services & Pricing";
+    var venue = ViewBag.Venue as SmartVenue.Business.DTOs.Venue.VenueDetailsDto;
+    var venueId = ViewBag.VenueId as int? ?? venue?.Id ?? 0;
+    ViewData["ActiveTab"] = "Services";
+    ViewData["IsPublished"] = venue?.Status == SmartVenue.Business.Enums.VenueStatus.Published;
+}
+
+<div class="min-h-screen flex bg-[#F6F7FB]">
+    <partial name="_OwnerSidebar" model="@venueId" />
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-6 sm:p-8 max-w-6xl mx-auto fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-[28px] font-bold text-[#0F172A]">Services & Pricing</h1>
+                <p class="text-sm text-[#475569]">Configure ticket passes, activity packages, and entrance pricing for <span class="font-semibold text-[#0F172A]">@(venue?.Name ?? "My Venue")</span></p>
+            </div>
+            <button onclick="document.getElementById('new-service-modal').classList.remove('hidden')" class="px-5 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition flex items-center gap-2 self-start sm:self-auto shadow-xs">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Add Service</span>
+            </button>
+        </div>
+
+        @if (Model == null || Model.Count == 0)
+        {
+            <div class="bg-white p-12 rounded-[12px] border border-[#E2E8F0] text-center max-w-md mx-auto">
+                <div class="w-12 h-12 rounded-full bg-[#E8EAFB] text-[#3341C4] flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="tag" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-lg font-bold text-[#0F172A]">No services listed yet</h3>
+                <p class="text-sm text-[#475569] mt-1">Add session passes or membership packages so customers can book slots.</p>
+                <button onclick="document.getElementById('new-service-modal').classList.remove('hidden')" class="mt-4 px-4 py-2 bg-[#3341C4] text-white text-sm font-semibold rounded-[12px]">Create First Service</button>
+            </div>
+        }
+        else
+        {
+            <div class="grid md:grid-cols-3 gap-5">
+                @foreach (var srv in Model)
+                {
+                    <div class="bg-white p-5 rounded-[12px] border border-[#E2E8F0] flex flex-col justify-between space-y-4 shadow-xs hover:border-[#3341C4] transition">
+                        <div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-[#3341C4] bg-[#E8EAFB] px-2.5 py-0.5 rounded-full">Pass / Offering</span>
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold @(srv.IsActive ? "bg-[#D5F5EF] text-[#0F766E]" : "bg-slate-100 text-[#475569]")">
+                                    @(srv.IsActive ? "Active" : "Inactive")
+                                </span>
+                            </div>
+                            <h3 class="text-lg font-bold text-[#0F172A] mt-3">@srv.Name</h3>
+                            <p class="text-xs text-[#475569] mt-1 line-clamp-2">@(string.IsNullOrWhiteSpace(srv.Description) ? "Standard pass for venue access" : srv.Description)</p>
+                            <div class="text-2xl font-bold text-[#0F766E] mt-3">@srv.BasePrice.ToString("N0") <span class="text-xs text-[#475569]">EGP</span></div>
+                        </div>
+
+                        <div class="pt-2 border-t border-[#E2E8F0] space-y-2">
+                            <!-- Quick Price Increment Form -->
+                            <form asp-controller="VenueOffering" asp-action="UpdatePrice" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@srv.Id" />
+                                <input type="hidden" name="venueId" value="@venueId" />
+                                <input type="hidden" name="increment" value="10" />
+                                <button type="submit" class="w-full py-2 border border-[#E2E8F0] hover:border-[#3341C4] rounded-[12px] text-xs font-semibold text-[#0F172A] transition flex items-center justify-center gap-1.5">
+                                    <i data-lucide="trending-up" class="w-3.5 h-3.5 text-[#0F766E]"></i>
+                                    <span>Adjust Price (+10 EGP)</span>
+                                </button>
+                            </form>
+
+                            <!-- Delete Offering Form -->
+                            <form asp-controller="VenueOffering" asp-action="Delete" method="post" onsubmit="return confirm('Are you sure you want to delete this service?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@srv.Id" />
+                                <input type="hidden" name="venueId" value="@venueId" />
+                                <button type="submit" class="w-full py-1.5 text-xs font-semibold text-red-600 hover:text-red-800 transition">
+                                    Delete Service
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </main>
+</div>
+
+<!-- Modal: New Service -->
+<div id="new-service-modal" class="fixed inset-0 bg-[#0F172A]/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-[12px] max-w-md w-full shadow-2xl border border-[#E2E8F0] overflow-hidden fade-in">
+        <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+            <h3 class="text-base font-bold text-[#0F172A]">Add New Service</h3>
+            <button type="button" onclick="document.getElementById('new-service-modal').classList.add('hidden')" class="text-[#475569] hover:text-[#0F172A]">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        <form asp-controller="VenueOffering" asp-action="Create" method="post" class="p-6 space-y-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="VenueId" value="@venueId" />
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Service Title</label>
+                <input type="text" name="Name" required placeholder="e.g. Evening Swim Pass, Day Workout Pass" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Description</label>
+                <textarea name="Description" rows="2" placeholder="e.g. 90-minute pass with full pool and locker access" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-[#475569] mb-1">Base Price (EGP)</label>
+                <input type="number" name="BasePrice" value="180" min="0" step="10" required class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+            </div>
+
+            <div class="flex items-center gap-2">
+                <input type="checkbox" name="IsActive" value="true" checked id="serviceActive" class="rounded text-[#3341C4]">
+                <label for="serviceActive" class="text-xs font-semibold text-[#475569]">Active and bookable</label>
+            </div>
+
+            <div class="pt-2 flex gap-3">
+                <button type="button" onclick="document.getElementById('new-service-modal').classList.add('hidden')" class="flex-1 py-2.5 border border-[#E2E8F0] text-[#475569] font-semibold rounded-[12px] text-sm">Cancel</button>
+                <button type="submit" class="flex-1 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white font-semibold rounded-[12px] text-sm">Save Service</button>
+            </div>
+        </form>
+    </div>
+</div>

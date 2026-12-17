@@ -1,0 +1,134 @@
+@model SmartVenue.Business.DTOs.Booking.BookingDto
+@{
+    ViewData["Title"] = $"Booking Details — {Model.BookingCode}";
+    var isConfirmed = string.Equals(Model.Status, "Confirmed", StringComparison.OrdinalIgnoreCase);
+    var statusBadge = Model.Status?.ToLower() switch
+    {
+        "confirmed" => "bg-[#D5F5EF] text-[#0F766E]",
+        "cancelled" => "bg-[#FEE2E2] text-[#991B1B]",
+        "completed" => "bg-[#E8EAFB] text-[#3341C4]",
+        _ => "bg-slate-100 text-[#475569]"
+    };
+}
+
+<section class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    <div class="mb-6 flex items-center justify-between">
+        <a asp-controller="Booking" asp-action="MyBookings" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475569] hover:text-[#0F172A]">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Back to My Bookings</span>
+        </a>
+        <span class="px-3 py-1 rounded-full text-xs font-semibold @statusBadge">@Model.Status</span>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-6">
+        <!-- Main Booking Summary -->
+        <div class="md:col-span-2 bg-white rounded-[12px] border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] pb-5">
+                <div>
+                    <span class="font-mono text-xs font-bold text-[#3341C4] bg-[#E8EAFB] px-2.5 py-1 rounded-[6px]">@Model.BookingCode</span>
+                    <h1 class="text-[24px] font-bold text-[#0F172A] mt-2">@Model.VenueName</h1>
+                    <p class="text-xs text-[#475569] mt-0.5">Booked on @Model.BookingDate.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p>
+                </div>
+                <div class="text-end">
+                    <span class="text-xs text-[#475569] block">Total Paid</span>
+                    <div class="text-2xl font-bold text-[#0F766E]">@Model.TotalAmount.ToString("N2") <span class="text-xs text-[#475569]">EGP</span></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 text-sm">
+                <div class="p-3.5 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0]">
+                    <span class="text-xs text-[#475569] block">Total Guests</span>
+                    <strong class="text-[#0F172A]">@Model.TotalPeople person(s)</strong>
+                </div>
+                <div class="p-3.5 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0]">
+                    <span class="text-xs text-[#475569] block">Ticket Status</span>
+                    <strong class="text-[#0F172A]">@(Model.QrTicketStatus ?? "Not generated")</strong>
+                </div>
+            </div>
+
+            <div>
+                <h3 class="text-sm font-bold text-[#0F172A] mb-3">Booking Items</h3>
+                <div class="divide-y divide-[#E2E8F0] border border-[#E2E8F0] rounded-[12px]">
+                    @foreach (var item in Model.Items)
+                    {
+                        <div class="px-4 py-3 flex items-center justify-between text-sm">
+                            <div>
+                                <span class="font-semibold text-[#0F172A]">@item.TicketTypeName</span>
+                                <span class="text-xs text-[#475569] ms-2">× @item.Quantity (@item.UnitPrice.ToString("N2") EGP each)</span>
+                            </div>
+                            <strong class="text-[#0F172A]">@item.LineTotal.ToString("N2") EGP</strong>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="pt-2 flex flex-wrap items-center gap-3">
+                @if (Model.QrTicketId.HasValue)
+                {
+                    <a asp-controller="Qr" asp-action="Details" asp-route-id="@Model.QrTicketId.Value" class="px-5 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition flex items-center gap-2">
+                        <i data-lucide="qr-code" class="w-4 h-4"></i>
+                        <span>View Ticket Status</span>
+                    </a>
+                }
+                else if (isConfirmed)
+                {
+                    <form asp-controller="Qr" asp-action="Generate" method="post" class="inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="BookingId" value="@Model.BookingId" />
+                        <button type="submit" class="px-5 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition flex items-center gap-2">
+                            <i data-lucide="qr-code" class="w-4 h-4"></i>
+                            <span>Generate QR Ticket</span>
+                        </button>
+                    </form>
+                }
+
+                @if (isConfirmed)
+                {
+                    <form asp-controller="Booking" asp-action="Cancel" asp-route-id="@Model.BookingId" method="post" onsubmit="return confirm('Are you sure you want to cancel this booking?');" class="inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="px-5 py-2.5 bg-white border border-red-200 hover:bg-red-50 text-red-600 text-sm font-semibold rounded-[12px] transition">
+                            Cancel Booking
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        <!-- QR Pass Display Card (Shown immediately after booking creation) -->
+        <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 flex flex-col items-center justify-center text-center space-y-4">
+            @if (ViewBag.QrCodeImage != null)
+            {
+                <div class="px-3 py-1 rounded-full bg-[#D5F5EF] text-[#0F766E] text-xs font-semibold">Ready for Gate Scan</div>
+                <h3 class="text-base font-bold text-[#0F172A]">Your Entry QR Pass</h3>
+                <div class="p-3 bg-white rounded-[12px] border border-[#E2E8F0] shadow-xs">
+                    <img src="data:image/png;base64,@ViewBag.QrCodeImage" alt="QR Code" class="w-44 h-44 mx-auto" />
+                </div>
+                <div class="w-full p-2.5 rounded-[8px] bg-[#F6F7FB] border border-[#E2E8F0] text-left">
+                    <span class="text-[10px] font-bold uppercase text-[#475569] block mb-1">One-Time Token (Save for check-in)</span>
+                    <code class="text-[11px] text-[#3341C4] break-all select-all">@ViewBag.QrToken</code>
+                </div>
+                <p class="text-xs text-[#475569]">Save or screenshot this pass. For security, the raw token is only shown once.</p>
+            }
+            else
+            {
+                <div class="w-16 h-16 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0] flex items-center justify-center text-[#3341C4]">
+                    <i data-lucide="ticket" class="w-8 h-8"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-[#0F172A]">Digital Pass</h3>
+                    <p class="text-xs text-[#475569] mt-1">
+                        @(Model.QrTicketId.HasValue
+                            ? $"Ticket #{Model.QrTicketId} is {Model.QrTicketStatus}."
+                            : "Generate your digital QR ticket for reception check-in.")
+                    </p>
+                </div>
+                @if (Model.QrTicketId.HasValue)
+                {
+                    <a asp-controller="Qr" asp-action="Details" asp-route-id="@Model.QrTicketId.Value" class="w-full py-2.5 bg-[#E8EAFB] hover:bg-[#3341C4] text-[#3341C4] hover:text-white text-xs font-semibold rounded-[12px] transition">
+                        Check Ticket Status
+                    </a>
+                }
+            }
+        </div>
+    </div>
+</section>

@@ -1,0 +1,94 @@
+@model int
+@{
+    var activeTab = ViewData["ActiveTab"] as string ?? "";
+    var isPublished = ViewData["IsPublished"] as bool? ?? true;
+
+    string TabClass(string tab) => activeTab == tab
+        ? "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] text-sm font-semibold transition text-start bg-[#E8EAFB] text-[#3341C4]"
+        : "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] text-sm font-medium transition text-start text-[#475569] hover:bg-[#F6F7FB] hover:text-[#0F172A]";
+}
+
+<aside class="w-64 bg-white border-e border-[#E2E8F0] hidden lg:flex flex-col justify-between shrink-0">
+    <div>
+        <div class="h-16 px-6 flex items-center gap-2.5 border-b border-[#E2E8F0]">
+            <div class="w-7 h-7 rounded-[8px] bg-[#3341C4] flex items-center justify-center text-white font-bold text-sm">S</div>
+            <span class="font-bold text-lg text-[#0F172A]">Owner Portal</span>
+        </div>
+        <nav class="p-3 space-y-1">
+            <a asp-controller="Venue" asp-action="Index" asp-route-venueId="@Model" class="@TabClass("Dashboard")">
+                <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+                <span>Dashboard</span>
+            </a>
+            <a asp-controller="Venue" asp-action="Profile" asp-route-venueId="@Model" class="@TabClass("Profile")">
+                <i data-lucide="building-2" class="w-4 h-4 shrink-0"></i>
+                <span>Venue Profile</span>
+            </a>
+            <a asp-controller="Venue" asp-action="OperatingHours" asp-route-venueId="@Model" class="@TabClass("OperatingHours")">
+                <i data-lucide="clock" class="w-4 h-4 shrink-0"></i>
+                <span>Operating Hours</span>
+            </a>
+            <a asp-controller="Venue" asp-action="Services" asp-route-venueId="@Model" class="@TabClass("Services")">
+                <i data-lucide="tag" class="w-4 h-4 shrink-0"></i>
+                <span>Services &amp; Pricing</span>
+            </a>
+            <a asp-controller="Venue" asp-action="Sessions" asp-route-venueId="@Model" class="@TabClass("Sessions")">
+                <i data-lucide="calendar-clock" class="w-4 h-4 shrink-0"></i>
+                <span>Sessions &amp; Schedule</span>
+            </a>
+            <a asp-controller="Venue" asp-action="Bookings" asp-route-venueId="@Model" class="@TabClass("Bookings")">
+                <i data-lucide="calendar-check" class="w-4 h-4 shrink-0"></i>
+                <span>Bookings</span>
+            </a>
+            <a asp-controller="Venue" asp-action="SubscriptionPlans" asp-route-venueId="@Model" class="@TabClass("SubscriptionPlans")">
+                <i data-lucide="ticket" class="w-4 h-4 shrink-0"></i>
+                <span>Subscription Plans</span>
+            </a>
+            <a asp-controller="Visits" asp-action="Index" asp-route-venueId="@Model" class="@TabClass("Visits")">
+                <i data-lucide="scan-line" class="w-4 h-4 shrink-0"></i>
+                <span>Live Visits</span>
+            </a>
+            <a asp-controller="OccupancyAdjustment" asp-action="Create" asp-route-venueId="@Model" class="@TabClass("Occupancy")">
+                <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+                <span>Occupancy</span>
+            </a>
+            <a asp-controller="VenueEmployee" asp-action="Index" asp-route-venueId="@Model" class="@TabClass("Employees")">
+                <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+                <span>Staff &amp; Permissions</span>
+            </a>
+            <a asp-controller="WalkIn" asp-action="Create" asp-route-venueId="@Model" class="@TabClass("WalkIn")">
+                <i data-lucide="user-plus" class="w-4 h-4 shrink-0"></i>
+                <span>Walk-In Registration</span>
+            </a>
+            <a asp-controller="Review" asp-action="VenueReviews" asp-route-id="@Model" class="@TabClass("Reviews")">
+                <i data-lucide="star" class="w-4 h-4 shrink-0"></i>
+                <span>Reviews</span>
+            </a>
+            <a asp-controller="Insights" asp-action="Owner" asp-route-venueId="@Model" class="@TabClass("Analytics")">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+                <span>Analytics</span>
+            </a>
+            <a asp-controller="Support" asp-action="Inbox" asp-route-venueId="@Model" class="@TabClass("Support")">
+                <i data-lucide="life-buoy" class="w-4 h-4 shrink-0"></i>
+                <span>Support Inbox</span>
+            </a>
+            <a asp-controller="Venue" asp-action="ExternalLinks" asp-route-venueId="@Model" class="@TabClass("ExternalLinks")">
+                <i data-lucide="link" class="w-4 h-4 shrink-0"></i>
+                <span>External Links</span>
+            </a>
+            <a asp-controller="Venue" asp-action="Partnership" asp-route-venueId="@Model" class="@TabClass("Partnership")">
+                <i data-lucide="handshake" class="w-4 h-4 shrink-0"></i>
+                <span>Partnership</span>
+            </a>
+        </nav>
+    </div>
+    <div class="p-4 border-t border-[#E2E8F0]">
+        @if (isPublished && Model > 0)
+        {
+            <a asp-controller="VenueDiscovery" asp-action="Details" asp-route-id="@Model" target="_blank"
+               class="w-full py-2.5 px-3 bg-[#F6F7FB] hover:bg-[#E8EAFB] text-[#3341C4] rounded-[12px] text-xs font-semibold flex items-center justify-center gap-2 transition border border-[#E2E8F0]">
+                <i data-lucide="external-link" class="w-4 h-4"></i>
+                <span>View Public Page</span>
+            </a>
+        }
+    </div>
+</aside>

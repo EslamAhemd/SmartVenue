@@ -1,0 +1,290 @@
+@using SmartVenue.Business.Enums
+@model SmartVenue.Web.ViewModels.Venue.VenueProfileEditViewModel
+@{
+    ViewData["Title"] = "Venue Profile";
+    var venue = ViewBag.Venue as SmartVenue.Business.DTOs.Venue.VenueDetailsDto;
+    ViewData["ActiveTab"] = "Profile";
+    ViewData["IsPublished"] = Model.Status == VenueStatus.Published;
+}
+
+<div class="min-h-screen flex bg-[#F6F7FB]">
+    <partial name="_OwnerSidebar" model="@Model.VenueId" />
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-6 sm:p-8 max-w-4xl mx-auto fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+                <div class="flex items-center gap-2.5">
+                    <h1 class="text-[28px] font-bold text-[#0F172A]">Venue Profile</h1>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold @(Model.Status == VenueStatus.Published ? "bg-[#D5F5EF] text-[#0F766E]" : "bg-amber-100 text-amber-800")">
+                        @Model.Status
+                    </span>
+                </div>
+                <p class="text-sm text-[#475569]">Manage your venue public details, max capacity, and booking policy</p>
+            </div>
+            @if (Model.Status == VenueStatus.Draft)
+            {
+                <form asp-controller="Venue" asp-action="Publish" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="venueId" value="@Model.VenueId" />
+                    <button type="submit" class="px-5 py-2.5 bg-[#0F766E] hover:opacity-90 text-white font-semibold text-sm rounded-[12px] transition flex items-center gap-2 shadow-xs">
+                        <i data-lucide="globe" class="w-4 h-4"></i>
+                        <span>Publish Venue</span>
+                    </button>
+                </form>
+            }
+        </div>
+
+        <!-- Venue Information & Policy Form -->
+        <form asp-controller="Venue" asp-action="UpdateProfile" method="post" class="bg-white p-6 rounded-[12px] border border-[#E2E8F0] space-y-5">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="VenueId" />
+            <input type="hidden" asp-for="Status" />
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div asp-validation-summary="All" class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-[12px] p-3.5"></div>
+            }
+
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label asp-for="Name" class="block text-xs font-semibold text-[#475569] mb-1.5">Venue Name</label>
+                    <input asp-for="Name" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" required />
+                    <span asp-validation-for="Name" class="text-xs text-red-600"></span>
+                </div>
+                <div>
+                    <label asp-for="TotalCapacity" class="block text-xs font-semibold text-[#475569] mb-1.5">Max Capacity</label>
+                    <input asp-for="TotalCapacity" type="number" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" required min="1" />
+                    <span asp-validation-for="TotalCapacity" class="text-xs text-red-600"></span>
+                </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label asp-for="VenueType" class="block text-xs font-semibold text-[#475569] mb-1.5">Venue Category</label>
+                    <select asp-for="VenueType" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" asp-items="Html.GetEnumSelectList<SmartVenue.Business.Enums.VenueType>()"></select>
+                </div>
+                <div>
+                    <label asp-for="City" class="block text-xs font-semibold text-[#475569] mb-1.5">City</label>
+                    <input asp-for="City" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" required />
+                    <span asp-validation-for="City" class="text-xs text-red-600"></span>
+                </div>
+            </div>
+
+            <div>
+                <label asp-for="Address" class="block text-xs font-semibold text-[#475569] mb-1.5">Address</label>
+                <input asp-for="Address" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" required />
+                <span asp-validation-for="Address" class="text-xs text-red-600"></span>
+            </div>
+
+            <div>
+                <label asp-for="Description" class="block text-xs font-semibold text-[#475569] mb-1.5">Public Description</label>
+                <textarea asp-for="Description" rows="3" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" placeholder="Describe your facilities, equipment, and visitor guidelines..."></textarea>
+                <span asp-validation-for="Description" class="text-xs text-red-600"></span>
+            </div>
+
+            <!-- Venue Policy Sub-section -->
+            <div class="pt-4 border-t border-[#E2E8F0]">
+                <h3 class="text-base font-bold text-[#0F172A] mb-3">Booking & Cancellation Policy</h3>
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <div>
+                        <label asp-for="CancellationCutoffMinutes" class="block text-xs font-semibold text-[#475569] mb-1.5">Cancellation Cutoff (Minutes before start)</label>
+                        <input asp-for="CancellationCutoffMinutes" type="number" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" min="0" />
+                        <span asp-validation-for="CancellationCutoffMinutes" class="text-xs text-red-600"></span>
+                    </div>
+                    <div>
+                        <label asp-for="MaxPartySize" class="block text-xs font-semibold text-[#475569] mb-1.5">Max Party Size (Per booking)</label>
+                        <input asp-for="MaxPartySize" type="number" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" min="1" max="100" />
+                        <span asp-validation-for="MaxPartySize" class="text-xs text-red-600"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Public Visibility & Crowd Display Settings -->
+            <!-- Public Visibility & Crowd Display Settings -->
+            <div class="pt-4 border-t border-[#E2E8F0] space-y-4">
+
+                <h3 class="text-base font-bold text-[#0F172A]">
+                    Public Display &amp; Reviews Policy
+                </h3>
+
+                <div class="grid sm:grid-cols-3 gap-4">
+
+                    <label class="flex items-center gap-2.5 p-3 rounded-[12px] border border-[#E2E8F0] bg-[#F6F7FB] cursor-pointer">
+                        <input asp-for="ShowPublicOccupancy"
+                               type="checkbox"
+                               class="rounded text-[#3341C4]" />
+
+                        <span class="text-xs font-semibold text-[#0F172A]">
+                            Show live headcount publicly
+                        </span>
+                    </label>
+
+                    <label class="flex items-center gap-2.5 p-3 rounded-[12px] border border-[#E2E8F0] bg-[#F6F7FB] cursor-pointer">
+                        <input asp-for="AllowReviews"
+                               type="checkbox"
+                               class="rounded text-[#3341C4]" />
+
+                        <span class="text-xs font-semibold text-[#0F172A]">
+                            Allow customer reviews
+                        </span>
+                    </label>
+
+                    <label class="flex items-center gap-2.5 p-3 rounded-[12px] border border-[#E2E8F0] bg-[#F6F7FB] cursor-pointer">
+                        <input asp-for="RequiresPayment"
+                               type="checkbox"
+                               class="rounded text-[#3341C4]" />
+
+                        <span class="text-xs font-semibold text-[#0F172A]">
+                            Require online payment
+                        </span>
+                    </label>
+
+                </div>
+            </div>
+
+            <!-- Cancellation Refund Policy (V3) -->
+            <div class="pt-4 border-t border-[#E2E8F0] space-y-4">
+                <div>
+                    <h3 class="text-base font-bold text-[#0F172A]">Cancellation Refund Policy</h3>
+                    <p class="text-xs text-[#475569] mt-0.5">Define how paid bookings are refunded when a customer cancels before a session starts.</p>
+                </div>
+
+                <div class="grid sm:grid-cols-3 gap-4 items-start">
+                    <div>
+                        <label asp-for="RefundPolicyType" class="block text-xs font-semibold text-[#475569] mb-1.5">Refund Rule</label>
+                        <select asp-for="RefundPolicyType" id="refundPolicyTypeSelect" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4] bg-white">
+                            <option value="None">No Refund (None)</option>
+                            <option value="Full">Full Refund Before Cutoff</option>
+                            <option value="Tiered">Tiered (Full Before Cutoff, Partial After)</option>
+                        </select>
+                        <span asp-validation-for="RefundPolicyType" class="text-xs text-red-600"></span>
+                    </div>
+
+                    <div id="fullRefundCutoffGroup">
+                        <label asp-for="FullRefundCutoffMinutes" class="block text-xs font-semibold text-[#475569] mb-1.5">Full Refund Cutoff (Minutes)</label>
+                        <input asp-for="FullRefundCutoffMinutes" id="fullRefundCutoffInput" type="number" min="0" max="10080" placeholder="e.g. 120" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" />
+                        <span asp-validation-for="FullRefundCutoffMinutes" class="text-xs text-red-600"></span>
+                    </div>
+
+                    <div id="partialRefundPercentGroup">
+                        <label asp-for="PartialRefundPercent" class="block text-xs font-semibold text-[#475569] mb-1.5">Partial Refund After Cutoff (%)</label>
+                        <input asp-for="PartialRefundPercent" id="partialRefundPercentInput" type="number" min="0" max="100" step="0.01" placeholder="e.g. 50" class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" />
+                        <span asp-validation-for="PartialRefundPercent" class="text-xs text-red-600"></span>
+                    </div>
+                </div>
+
+                <div id="refundPolicyHint" class="text-xs text-[#475569] bg-[#F6F7FB] border border-[#E2E8F0] rounded-[12px] px-3.5 py-2.5"></div>
+            </div>
+
+            <!-- Save Button -->
+            <div class="pt-2">
+
+                <button type="submit"
+                        class="px-6 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white font-semibold text-sm rounded-[12px] transition shadow-xs flex items-center gap-2">
+
+                    <i data-lucide="save" class="w-4 h-4"></i>
+
+                    <span>Save Changes</span>
+
+                </button>
+
+            </div>
+
+        </form>
+
+        <!-- Venue Images Management Section -->
+        <div class="mt-8 bg-white p-6 rounded-[12px] border border-[#E2E8F0] space-y-4">
+            <h3 class="text-base font-bold text-[#0F172A]">Venue Photos</h3>
+            <p class="text-xs text-[#475569]">Add high quality images of your venue to attract visitors.</p>
+
+            <form asp-controller="Venue" asp-action="AddImage" method="post" enctype="multipart/form-data" class="flex flex-wrap gap-3 items-center">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="venueId" value="@Model.VenueId" />
+
+                <input type="file" name="imageFile" accept=".jpg,.jpeg,.png,.webp,.gif,image/*"
+                       class="flex-1 min-w-[220px] px-3 py-2 border border-[#E2E8F0] rounded-[12px] text-xs bg-white file:me-3 file:py-1.5 file:px-3 file:rounded-[8px] file:border-0 file:text-xs file:font-semibold file:bg-[#E8EAFB] file:text-[#3341C4] hover:file:bg-[#dce0f9]" />
+
+                <input type="url" name="Url" placeholder="Or paste image URL (https://...)"
+                       class="flex-1 min-w-[200px] px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" />
+
+                <label class="flex items-center gap-1.5 text-xs font-medium text-[#475569] cursor-pointer">
+                    <input type="checkbox" name="IsPrimary" value="true" class="rounded text-[#3341C4]" />
+                    <span>Primary Photo</span>
+                </label>
+
+                <button type="submit" class="px-5 py-2.5 bg-[#0F766E] hover:opacity-90 text-white font-semibold text-sm rounded-[12px] transition flex items-center gap-1.5">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    <span>Add Photo</span>
+                </button>
+            </form>
+
+            @if (venue?.Images != null && venue.Images.Count > 0)
+            {
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3">
+                    @foreach (var img in venue.Images)
+                    {
+                        <div class="relative rounded-[12px] overflow-hidden border border-[#E2E8F0] group aspect-[4/3]">
+                            <img src="@img.Url" alt="Venue photo" onerror="this.onerror=null;this.src='/images/venues/cinema2.jpg';" class="w-full h-full object-cover">
+                            @if (img.IsPrimary)
+                            {
+                                <span class="absolute top-2 left-2 px-2 py-0.5 rounded-[6px] bg-[#3341C4] text-white text-[10px] font-bold">PRIMARY</span>
+                            }
+                            <form asp-controller="Venue" asp-action="RemoveImage" method="post" class="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="imageId" value="@img.Id" />
+                                <input type="hidden" name="venueId" value="@Model.VenueId" />
+                                <button type="submit" class="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-[8px]" title="Remove image">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </main>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const typeSelect = document.getElementById('refundPolicyTypeSelect');
+            const cutoffGroup = document.getElementById('fullRefundCutoffGroup');
+            const partialGroup = document.getElementById('partialRefundPercentGroup');
+            const cutoffInput = document.getElementById('fullRefundCutoffInput');
+            const partialInput = document.getElementById('partialRefundPercentInput');
+            const hint = document.getElementById('refundPolicyHint');
+
+            function syncRefundFields() {
+                if (!typeSelect) return;
+                const val = typeSelect.value;
+
+                if (val === 'None' || val === '0') {
+                    cutoffGroup.classList.add('hidden');
+                    partialGroup.classList.add('hidden');
+                    if (cutoffInput) cutoffInput.disabled = true;
+                    if (partialInput) partialInput.disabled = true;
+                    hint.textContent = 'No automatic refund is issued upon cancellation.';
+                } else if (val === 'Full' || val === '1') {
+                    cutoffGroup.classList.remove('hidden');
+                    partialGroup.classList.add('hidden');
+                    if (cutoffInput) cutoffInput.disabled = false;
+                    if (partialInput) partialInput.disabled = true;
+                    hint.textContent = 'Customers receive a 100% refund when cancelling at least the specified minutes before the session starts (0% after cutoff).';
+                } else {
+                    cutoffGroup.classList.remove('hidden');
+                    partialGroup.classList.remove('hidden');
+                    if (cutoffInput) cutoffInput.disabled = false;
+                    if (partialInput) partialInput.disabled = false;
+                    hint.textContent = 'Customers receive 100% before the cutoff window and the specified partial percentage after the cutoff window.';
+                }
+            }
+
+            if (typeSelect) {
+                typeSelect.addEventListener('change', syncRefundFields);
+                syncRefundFields();
+            }
+        })();
+    </script>
+}

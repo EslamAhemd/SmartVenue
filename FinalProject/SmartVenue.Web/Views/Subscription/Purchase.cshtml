@@ -1,0 +1,86 @@
+﻿@model SmartVenue.Business.DTOs.Subscriptions.SubscriptionDto
+
+@{
+    ViewData["Title"] = "Complete Subscription";
+}
+
+<div class="max-w-2xl mx-auto px-4 py-10">
+    <div class="bg-white rounded-xl border border-[#E2E8F0] p-6 sm:p-8">
+        <h1 class="text-2xl font-bold text-[#0F172A] mb-2">
+            Complete Your Subscription
+        </h1>
+
+        <p class="text-sm text-[#64748B] mb-6">
+            Review your subscription and choose a payment method.
+        </p>
+
+        @if (TempData["SubscriptionError"] != null)
+        {
+            <div class="alert alert-danger mb-4">
+                @TempData["SubscriptionError"]
+            </div>
+        }
+
+        <div class="space-y-4 mb-6">
+            <div>
+                <p class="text-xs text-[#64748B]">Subscription Plan</p>
+                <p class="font-semibold text-[#0F172A]">@Model.PlanName</p>
+            </div>
+
+            <div>
+                <p class="text-xs text-[#64748B]">Venue</p>
+                <p class="font-semibold text-[#0F172A]">@Model.VenueName</p>
+            </div>
+
+            <div>
+                <p class="text-xs text-[#64748B]">Status</p>
+                <p class="font-semibold text-amber-600">@Model.Status</p>
+            </div>
+
+            <div class="border-t border-[#E2E8F0] pt-4">
+                <p class="text-xs text-[#64748B]">Total Amount</p>
+                <p class="text-2xl font-bold text-[#0F766E]">
+                    @Model.PricePaid.ToString("N2") EGP
+                </p>
+            </div>
+        </div>
+
+        <form asp-controller="Payment" asp-action="Create" method="post">
+            @Html.AntiForgeryToken()
+
+            <input type="hidden"
+                   name="CustomerSubscriptionId"
+                   value="@Model.Id" />
+
+            <h3 class="font-semibold text-sm text-[#0F172A] mb-3">
+                Payment Method
+            </h3>
+
+            <div class="space-y-3 mb-6">
+                <label class="flex items-center gap-3 p-3 border border-[#E2E8F0] rounded-lg cursor-pointer">
+                    <input type="radio"
+                           name="Method"
+                           value="1"
+                           checked />
+                    <span class="text-sm text-[#0F172A]">
+                        Simulated Payment
+                    </span>
+                </label>
+
+                <label class="flex items-center gap-3 p-3 border border-[#E2E8F0] rounded-lg cursor-pointer">
+                    <input type="radio"
+                           name="Method"
+                           value="0" />
+                    <span class="text-sm text-[#0F172A]">
+                        Cash Payment
+                    </span>
+                </label>
+            </div>
+
+            <button type="submit"
+                    class="w-full py-3 bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold rounded-lg transition">
+                Continue to Payment
+            </button>
+        </form>
+    </div>
+</div>

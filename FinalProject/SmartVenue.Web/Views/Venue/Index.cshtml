@@ -1,0 +1,507 @@
+@using SmartVenue.Business.Enums
+@model SmartVenue.Web.ViewModels.Venue.OwnerDashboardViewModel
+
+@{
+    ViewData["Title"] = "Owner Dashboard - " + (Model.Venue?.Name ?? "My Venue");
+    var v = Model.Venue;
+}
+
+@if (v == null)
+{
+    <section class="max-w-2xl mx-auto px-4 py-16 text-center fade-in">
+        <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-10 space-y-4">
+            <div class="w-14 h-14 rounded-full bg-[#E8EAFB] text-[#3341C4] flex items-center justify-center mx-auto">
+                <i data-lucide="building-2" class="w-7 h-7"></i>
+            </div>
+
+            <h1 class="text-2xl font-bold text-[#0F172A]">
+                No Venues Found Under Your Account
+            </h1>
+
+            <p class="text-sm text-[#475569]">
+                Submit a venue join request and once approved by an administrator, your venue dashboard will appear here.
+            </p>
+
+            <a asp-controller="VenueJoinRequest"
+               asp-action="Create"
+               class="inline-block px-6 py-3 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition">
+                Submit Venue Join Request
+            </a>
+        </div>
+    </section>
+}
+else
+{
+    ViewData["ActiveTab"] = "Dashboard";
+    ViewData["IsPublished"] = v.Status == VenueStatus.Published;
+    <div class="min-h-screen flex bg-[#F6F7FB]">
+
+        <partial name="_OwnerSidebar" model="@v.Id" />
+
+        <!-- Main Dashboard Area -->
+        <main class="flex-1 p-6 sm:p-8 max-w-6xl mx-auto fade-in">
+
+            @if (v.Status == VenueStatus.Draft)
+            {
+                <div class="mb-6 p-4 rounded-[12px] bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+
+                    <div>
+                        <strong class="text-sm text-amber-900">
+                            Your venue is currently a Draft
+                        </strong>
+
+                        <p class="text-xs text-amber-800">
+                            Configure your profile, services, and sessions, then publish your venue so customers can discover and book it.
+                        </p>
+                    </div>
+
+                    <form asp-controller="Venue"
+                          asp-action="Publish"
+                          method="post"
+                          class="shrink-0">
+
+                        @Html.AntiForgeryToken()
+
+                        <input type="hidden" name="venueId" value="@v.Id" />
+
+                        <button type="submit"
+                                class="px-5 py-2.5 bg-[#0F766E] hover:opacity-90 text-white text-xs font-semibold rounded-[12px] transition flex items-center gap-1.5">
+
+                            <i data-lucide="globe" class="w-4 h-4"></i>
+                            <span>Publish Venue</span>
+                        </button>
+                    </form>
+                </div>
+            }
+
+            <!-- Top Title Bar -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+
+                <div>
+                    <div class="flex items-center gap-2.5">
+
+                        <h1 class="text-[28px] font-bold text-[#0F172A] leading-tight">
+                            Welcome Back
+                        </h1>
+
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold @(v.Status == VenueStatus.Published ? "bg-[#D5F5EF] text-[#0F766E]" : "bg-amber-100 text-amber-800")">
+                            @v.Status
+                        </span>
+
+                    </div>
+
+                    <p class="text-sm text-[#475569] mt-0.5">
+                        Live status and management for
+                        <span class="font-semibold text-[#0F172A]">@v.Name</span>
+                    </p>
+                </div>
+
+                <div class="flex items-center gap-3 flex-wrap">
+
+                    @if (Model.OwnerVenues.Count > 1)
+                    {
+                        <form method="get"
+                              asp-controller="Venue"
+                              asp-action="Index">
+
+                            <select name="venueId"
+                                    onchange="this.form.submit()"
+                                    class="px-3.5 py-2 bg-white border border-[#E2E8F0] rounded-[12px] text-sm font-medium outline-none focus:border-[#3341C4]">
+
+                                @foreach (var ov in Model.OwnerVenues)
+                                {
+                                    <option value="@ov.Id" selected="@(ov.Id == v.Id)">
+                                        @ov.Name (@ov.Status)
+                                    </option>
+                                }
+
+                            </select>
+                        </form>
+                    }
+
+                    <a asp-controller="Venue"
+                       asp-action="Sessions"
+                       asp-route-venueId="@v.Id"
+                       class="px-5 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white font-semibold text-sm rounded-[12px] transition inline-flex items-center gap-2">
+
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>New Session</span>
+                    </a>
+
+                </div>
+            </div>
+
+            <!-- 4 KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+
+                <!-- Today's Visitors -->
+                <div class="bg-white p-5 rounded-[12px] border border-[#E2E8F0]">
+
+                    <span class="text-[13px] font-medium text-[#475569]">
+                        Today's Visitors
+                    </span>
+
+                    <div class="text-[28px] font-bold text-[#0F172A] mt-1">
+                        @Model.VisitorsToday
+                    </div>
+
+                    <span class="text-[13px] text-[#0F766E] font-medium">
+                        Checked-in today
+                    </span>
+
+                </div>
+
+                <!-- Current Occupancy - SignalR Live -->
+                <div class="bg-white p-5 rounded-[12px] border border-[#E2E8F0]">
+
+                    <span class="text-[13px] font-medium text-[#475569]">
+                        Current Occupancy
+                    </span>
+
+                    <div class="text-[28px] font-bold text-[#0F172A] mt-1">
+                        <span id="currentOccupancy">@Model.InsideNow</span>
+                        /
+                        <span id="totalCapacity">@Model.Capacity</span>
+                    </div>
+
+                    <span id="occupancyPercentage"
+                          class="text-[13px] text-[#3341C4] font-semibold">
+                        @Model.OccupancyPercentage% of capacity
+                    </span>
+
+                    <div class="mt-2">
+
+                        <span id="occupancyStatus"
+                              class="inline-block px-2.5 py-1 rounded-full text-xs font-semibold bg-[#E8EAFB] text-[#3341C4]">
+                            Loading status...
+                        </span>
+
+                        <span id="occupancyConnection"
+                              class="text-xs text-[#475569] ms-2">
+                            Connecting...
+                        </span>
+
+                    </div>
+
+                    <div class="mt-4">
+
+                        <a asp-controller="OccupancyAdjustment"
+                           asp-action="Create"
+                           asp-route-venueId="@v.Id"
+                           class="inline-flex items-center gap-2 px-4 py-2 bg-[#3341C4] hover:bg-[#232F9A] text-white text-xs font-semibold rounded-[10px] transition">
+
+                            <i data-lucide="users" class="w-4 h-4"></i>
+                            Adjust Occupancy
+                        </a>
+
+                    </div>
+                </div>
+
+                <!-- Today's Bookings -->
+                <div class="bg-white p-5 rounded-[12px] border border-[#E2E8F0]">
+
+                    <span class="text-[13px] font-medium text-[#475569]">
+                        Today's Bookings
+                    </span>
+
+                    <div class="text-[28px] font-bold text-[#0F172A] mt-1">
+                        @Model.BookingsToday
+                    </div>
+
+                    <span class="text-[13px] text-[#475569]">
+                        Confirmed today
+                    </span>
+
+                </div>
+
+                <!-- Revenue Today -->
+                <div class="bg-white p-5 rounded-[12px] border border-[#E2E8F0]">
+
+                    <span class="text-[13px] font-medium text-[#475569]">
+                        Revenue Today
+                    </span>
+
+                    <div class="text-[28px] font-bold text-[#0F172A] mt-1">
+                        @Model.RevenueToday.ToString("N0")
+                        <span class="text-sm font-semibold text-[#475569]">
+                            EGP
+                        </span>
+                    </div>
+
+                    <span class="text-[13px] text-[#0F766E] font-medium">
+                        Confirmed bookings
+                    </span>
+
+                </div>
+
+            </div>
+
+            <!-- Upcoming Sessions Table -->
+            <div class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden">
+
+                <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+
+                    <div>
+                        <h3 class="text-[20px] font-semibold text-[#0F172A]">
+                            Upcoming Session Slots
+                        </h3>
+
+                        <span class="text-[13px] text-[#475569]">
+                            Next 7 days schedule and capacity utilization
+                        </span>
+                    </div>
+
+                    <a asp-controller="Venue"
+                       asp-action="Sessions"
+                       asp-route-venueId="@v.Id"
+                       class="text-sm font-semibold text-[#3341C4] hover:text-[#232F9A]">
+                        Manage All Sessions →
+                    </a>
+
+                </div>
+
+                <div class="overflow-x-auto">
+
+                    <table class="w-full text-start border-collapse">
+
+                        <thead>
+                            <tr class="bg-[#F6F7FB] border-b border-[#E2E8F0] text-[13px] font-semibold text-[#475569]">
+
+                                <th class="py-3.5 px-6 text-start">
+                                    Session
+                                </th>
+
+                                <th class="py-3.5 px-6 text-start">
+                                    Date & Time
+                                </th>
+
+                                <th class="py-3.5 px-6 text-start">
+                                    Booked / Capacity
+                                </th>
+
+                                <th class="py-3.5 px-6 text-start">
+                                    Status
+                                </th>
+
+                            </tr>
+                        </thead>
+
+                        <tbody class="divide-y divide-[#E2E8F0] text-sm">
+
+                            @if (Model.UpcomingSessions.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="4"
+                                        class="py-6 px-6 text-center text-[#475569]">
+                                        No upcoming occurrences scheduled yet. Click "New Session" above to add sessions.
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var occ in Model.UpcomingSessions.Take(10))
+                                {
+                                    <tr class="hover:bg-[#F6F7FB]/60 transition">
+
+                                        <td class="py-4 px-6 font-semibold text-[#0F172A]">
+                                            @occ.SessionName
+                                        </td>
+
+                                        <td class="py-4 px-6 text-[#475569] font-medium">
+                                            @occ.StartAt.ToString("dd MMM, HH:mm") – @occ.EndAt.ToString("HH:mm")
+                                        </td>
+
+                                        <td class="py-4 px-6 font-semibold text-[#0F172A]">
+                                            @occ.ReservedCount / @occ.Capacity
+                                        </td>
+
+                                        <td class="py-4 px-6">
+                                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#D5F5EF] text-[#0F766E]">
+                                                @occ.Status
+                                            </span>
+                                        </td>
+
+                                    </tr>
+                                }
+                            }
+
+                        </tbody>
+                    </table>
+
+                </div>
+            </div>
+
+        </main>
+    </div>
+}
+
+@section Scripts {
+    @if (v != null)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@10.0.0/dist/browser/signalr.min.js"></script>
+
+        <script>
+            (() => {
+                const venueId = @v.Id;
+
+                const statusUrl =
+                    '@Url.Action("GetStatus", "Occupancy")'
+                    + '?venueId=' + venueId;
+
+                const occupancyElement =
+                    document.getElementById("currentOccupancy");
+
+                const capacityElement =
+                    document.getElementById("totalCapacity");
+
+                const percentageElement =
+                    document.getElementById("occupancyPercentage");
+
+                const statusElement =
+                    document.getElementById("occupancyStatus");
+
+                const connectionElement =
+                    document.getElementById("occupancyConnection");
+
+                if (!venueId || !occupancyElement || !window.signalR) {
+                    if (connectionElement) {
+                        connectionElement.textContent = "SignalR unavailable";
+                    }
+                    return;
+                }
+
+                function updateOccupancy(data) {
+                    if (!data) return;
+
+                    occupancyElement.textContent = data.currentOccupancy;
+                    capacityElement.textContent = data.totalCapacity;
+
+                    percentageElement.textContent =
+                        `${Number(data.occupancyPercentage).toFixed(1)}% of capacity`;
+
+                    const statuses = {
+                        0: "Available",
+                        1: "Crowded",
+                        2: "Full",
+                        "Available": "Available",
+                        "Crowded": "Crowded",
+                        "Full": "Full"
+                    };
+
+                    const status = statuses[data.status] ?? "Available";
+
+                    statusElement.textContent = status;
+
+                    statusElement.className =
+                        "inline-block px-2.5 py-1 rounded-full text-xs font-semibold";
+
+                    if (status === "Available") {
+                        statusElement.classList.add(
+                            "bg-[#D5F5EF]",
+                            "text-[#0F766E]"
+                        );
+                    }
+                    else if (status === "Crowded") {
+                        statusElement.classList.add(
+                            "bg-amber-100",
+                            "text-amber-800"
+                        );
+                    }
+                    else {
+                        statusElement.classList.add(
+                            "bg-red-100",
+                            "text-red-700"
+                        );
+                    }
+                }
+
+                async function loadLatestOccupancy() {
+                    try {
+                        const response = await fetch(statusUrl, {
+                            method: "GET",
+                            credentials: "same-origin",
+                            headers: {
+                                "Accept": "application/json"
+                            }
+                        });
+
+                        if (!response.ok) {
+                            throw new Error(
+                                "Could not load occupancy. Status: " + response.status
+                            );
+                        }
+
+                        const data = await response.json();
+                        updateOccupancy(data);
+                    }
+                    catch (error) {
+                        console.error("Occupancy API error:", error);
+                    }
+                }
+
+                const connection = new signalR.HubConnectionBuilder()
+                    .withUrl("/hubs/occupancy")
+                    .withAutomaticReconnect()
+                    .build();
+
+                connection.on("OccupancyUpdated", function (data) {
+                    updateOccupancy(data);
+                });
+
+                async function joinStaffGroup() {
+                    await connection.invoke("JoinStaffGroup", venueId);
+
+                    connectionElement.textContent = "Live";
+                    connectionElement.className =
+                        "text-xs text-[#0F766E] ms-2";
+
+                    await loadLatestOccupancy();
+                }
+
+                connection.onreconnecting(function () {
+                    connectionElement.textContent = "Reconnecting...";
+                    connectionElement.className =
+                        "text-xs text-amber-700 ms-2";
+                });
+
+                connection.onreconnected(async function () {
+                    try {
+                        await joinStaffGroup();
+                    }
+                    catch (error) {
+                        console.error("SignalR rejoin error:", error);
+                    }
+                });
+
+                connection.onclose(function () {
+                    connectionElement.textContent = "Disconnected";
+                    connectionElement.className =
+                        "text-xs text-red-600 ms-2";
+
+                    setTimeout(startConnection, 5000);
+                });
+
+                async function startConnection() {
+                    try {
+                        await connection.start();
+
+                        await joinStaffGroup();
+                    }
+                    catch (error) {
+                        connectionElement.textContent = "Connection failed";
+                        connectionElement.className =
+                            "text-xs text-red-600 ms-2";
+
+                        console.error("SignalR connection error:", error);
+
+                        setTimeout(startConnection, 5000);
+                    }
+                }
+
+                loadLatestOccupancy();
+                startConnection();
+
+            })();
+        </script>
+    }
+}

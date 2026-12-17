@@ -1,0 +1,127 @@
+@using SmartVenue.Business.Constants
+@using SmartVenue.Business.Enums
+@model SmartVenue.Business.DTOs.Administration.VenueJoinRequestDto
+@{
+    ViewData["Title"] = $"Join Request — {Model.VenueName}";
+    var isOpen = Model.Status == VenueJoinRequestStatus.PendingReview
+              || Model.Status == VenueJoinRequestStatus.UnderReview
+              || Model.Status == VenueJoinRequestStatus.NeedsMoreInformation;
+
+    var badgeClass = Model.Status switch
+    {
+        VenueJoinRequestStatus.Approved => "bg-[#D5F5EF] text-[#0F766E]",
+        VenueJoinRequestStatus.Rejected => "bg-[#FEE2E2] text-[#991B1B]",
+        VenueJoinRequestStatus.NeedsMoreInformation => "bg-amber-100 text-amber-800",
+        VenueJoinRequestStatus.UnderReview => "bg-[#E8EAFB] text-[#3341C4]",
+        _ => "bg-slate-100 text-[#475569]"
+    };
+}
+
+<section class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    <div class="mb-6 flex items-center justify-between">
+        <a asp-controller="VenueJoinRequest" asp-action="@(User.IsInRole(AppRoles.PlatformAdmin) ? "Index" : "My")" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475569] hover:text-[#0F172A]">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Back to Requests</span>
+        </a>
+        <span class="px-3 py-1 rounded-full text-xs font-semibold @badgeClass">@Model.Status</span>
+    </div>
+
+    <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
+        <div class="border-b border-[#E2E8F0] pb-5">
+            <span class="text-xs font-semibold text-[#3341C4] uppercase tracking-wider">@Model.VenueType</span>
+            <h1 class="text-[28px] font-bold text-[#0F172A] mt-1">@Model.VenueName</h1>
+            <p class="text-sm text-[#475569] mt-1">Submitted by <strong>@Model.RequesterName</strong> (@Model.RequesterEmail) on @Model.CreatedAt.ToString("dd MMM yyyy, HH:mm")</p>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-5 text-sm">
+            <div>
+                <span class="text-xs font-semibold text-[#475569] block">Address</span>
+                <strong class="text-[#0F172A]">@Model.Address, @Model.City</strong>
+            </div>
+            <div>
+                <span class="text-xs font-semibold text-[#475569] block">Approximate Capacity</span>
+                <strong class="text-[#0F172A]">@Model.ApproxCapacity people</strong>
+            </div>
+            <div>
+                <span class="text-xs font-semibold text-[#475569] block">Contact Phone</span>
+                <strong class="text-[#0F172A]">@Model.ContactPhone</strong>
+            </div>
+            <div>
+                <span class="text-xs font-semibold text-[#475569] block">Website</span>
+                <strong class="text-[#0F172A]">@(string.IsNullOrWhiteSpace(Model.WebsiteUrl) ? "-" : Model.WebsiteUrl)</strong>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Description))
+        {
+            <div>
+                <span class="text-xs font-semibold text-[#475569] block mb-1">Description</span>
+                <p class="text-sm text-[#0F172A] bg-[#F6F7FB] p-4 rounded-[12px] border border-[#E2E8F0]">@Model.Description</p>
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.ReviewNote))
+        {
+            <div class="p-4 rounded-[12px] bg-[#E8EAFB] border border-[#3341C4]/20">
+                <span class="text-xs font-bold text-[#3341C4] block mb-1">Reviewer Note</span>
+                <p class="text-sm text-[#0F172A]">@Model.ReviewNote</p>
+            </div>
+        }
+
+        @if (Model.Status == VenueJoinRequestStatus.Approved && Model.CreatedVenueId.HasValue)
+        {
+            <div class="p-4 rounded-[12px] bg-[#D5F5EF] border border-[#0F766E]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <strong class="text-sm text-[#0F766E]">Venue Approved & Created (ID #@Model.CreatedVenueId)</strong>
+                    <p class="text-xs text-[#0F766E]">You can now configure services, sessions, and publish your venue from the Owner Portal.</p>
+                </div>
+                @if (User.IsInRole(AppRoles.VenueOwner))
+                {
+                    <a asp-controller="Venue" asp-action="Profile" asp-route-venueId="@Model.CreatedVenueId" class="px-4 py-2 bg-[#0F766E] text-white text-xs font-semibold rounded-[12px] shrink-0">
+                        Open Owner Portal
+                    </a>
+                }
+            </div>
+        }
+
+        @if (User.IsInRole(AppRoles.PlatformAdmin) && isOpen)
+        {
+            <div class="pt-5 border-t border-[#E2E8F0] space-y-4">
+                <h3 class="text-base font-bold text-[#0F172A]">Admin Review Actions</h3>
+
+                <div class="flex flex-wrap gap-3">
+                    <form asp-controller="VenueJoinRequest" asp-action="MarkUnderReview" asp-route-id="@Model.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="px-4 py-2.5 bg-[#E8EAFB] hover:bg-[#3341C4] text-[#3341C4] hover:text-white text-sm font-semibold rounded-[12px] transition">
+                            Mark Under Review
+                        </button>
+                    </form>
+
+                    <form asp-controller="VenueJoinRequest" asp-action="Approve" asp-route-id="@Model.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="px-5 py-2.5 bg-[#0F766E] hover:opacity-90 text-white text-sm font-semibold rounded-[12px] transition flex items-center gap-1.5">
+                            <i data-lucide="check" class="w-4 h-4"></i>
+                            <span>Approve & Create Venue</span>
+                        </button>
+                    </form>
+                </div>
+
+                <div class="grid sm:grid-cols-2 gap-4 pt-2">
+                    <form asp-controller="VenueJoinRequest" asp-action="RequestInfo" asp-route-id="@Model.Id" method="post" class="p-4 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0] space-y-2">
+                        @Html.AntiForgeryToken()
+                        <label class="block text-xs font-semibold text-[#475569]">Request More Information</label>
+                        <input type="text" name="note" required placeholder="What details are missing?" class="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-[12px] text-sm" />
+                        <button type="submit" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-[12px]">Send Info Request</button>
+                    </form>
+
+                    <form asp-controller="VenueJoinRequest" asp-action="Reject" asp-route-id="@Model.Id" method="post" class="p-4 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0] space-y-2">
+                        @Html.AntiForgeryToken()
+                        <label class="block text-xs font-semibold text-[#475569]">Reject Application</label>
+                        <input type="text" name="note" required placeholder="Rejection reason..." class="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-[12px] text-sm" />
+                        <button type="submit" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-[12px]">Reject Request</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</section>

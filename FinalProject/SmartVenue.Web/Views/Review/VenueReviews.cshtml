@@ -1,0 +1,93 @@
+﻿@model SmartVenue.Web.ViewModels.Review.VenueReviewsViewModel
+@{
+    ViewData["Title"] = "Reviews & Feedback";
+    var me = ViewBag.CurrentUserId as int?;
+    var summary = Model.Summary;
+}
+
+<section class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    <a asp-controller="VenueDiscovery" asp-action="Details" asp-route-id="@Model.VenueId" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475569] hover:text-[#0F172A] mb-6">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Back to venue</span>
+    </a>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="mb-4 p-3 rounded-[12px] bg-[#D5F5EF] text-[#0F766E] text-sm">@TempData["Success"]</div>
+    }
+
+    <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
+        <h1 class="text-2xl font-bold text-[#0F172A]">Reviews &amp; Feedback</h1>
+
+        <div class="grid sm:grid-cols-3 gap-6 items-center">
+            <div class="text-center">
+                <div class="text-5xl font-bold text-[#0F172A]">@summary.AverageRating.ToString("0.0")</div>
+                <div class="text-amber-500 text-lg mt-1">
+                    @for (int i = 1; i <= 5; i++)
+                    {
+                        <span class="@(i <= Math.Round((double)summary.AverageRating) ? "text-amber-500" : "text-[#CBD5E1]")">★</span>
+                    }
+                </div>
+                <div class="text-xs text-[#475569] mt-1">@summary.ReviewCount review(s)</div>
+            </div>
+
+            <div class="sm:col-span-2 space-y-1.5">
+                @for (int star = 5; star >= 1; star--)
+                {
+                    var count = summary.StarCounts.TryGetValue(star, out var c) ? c : 0;
+                    var pct = summary.ReviewCount == 0 ? 0 : count * 100 / summary.ReviewCount;
+
+                    <div class="flex items-center gap-2 text-xs text-[#475569]">
+                        <span class="w-6">@star ★</span>
+                        <div class="flex-1 h-2 rounded-full bg-[#F1F3F6] overflow-hidden">
+                            <div class="h-2 bg-amber-400 rounded-full" style="width:@(pct)%"></div>
+                        </div>
+                        <span class="w-6 text-end">@count</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="space-y-3 pt-4 border-t border-[#E2E8F0]">
+            @if (Model.Reviews.Count == 0)
+            {
+                <p class="text-sm text-[#475569]">No reviews yet.</p>
+            }
+
+            @foreach (var r in Model.Reviews)
+            {
+                var isMine = me.HasValue && r.CustomerId == me.Value;
+
+                <div class="p-4 rounded-[12px] border border-[#E2E8F0]">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="text-sm font-semibold text-[#0F172A]">@r.CustomerName</div>
+                        <div class="text-sm">
+                            @for (int i = 1; i <= 5; i++)
+                            {
+                                <span class="@(i <= r.Rating ? "text-amber-500" : "text-[#CBD5E1]")">★</span>
+                            }
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(r.Comment))
+                    {
+                        <p class="text-sm text-[#0F172A] mt-2 whitespace-pre-line">@r.Comment</p>
+                    }
+
+                    <div class="flex items-center justify-between mt-3 text-[11px] text-[#475569]">
+                        <span>@r.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</span>
+
+                        @if (isMine)
+                        {
+                            <a asp-controller="Review" asp-action="Edit" asp-route-id="@r.Id" asp-route-venueId="@Model.VenueId" class="font-semibold text-[#3341C4] hover:underline">Edit</a>
+                        }
+                        else if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <a asp-controller="ReviewReport" asp-action="Create" asp-route-reviewId="@r.Id" asp-route-venueId="@Model.VenueId" class="font-semibold text-red-600 hover:underline">Report</a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>

@@ -1,0 +1,116 @@
+﻿@using SmartVenue.Business.DTOs.WaitingList
+@model IEnumerable<WaitingListEntryDto>
+@{
+    ViewData["Title"] = "My Waiting List";
+}
+
+<section class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    <div class="mb-8">
+        <h1 class="text-[28px] font-bold text-[#0F172A]">My Waiting List</h1>
+        <p class="text-sm text-[#475569]">We notify you when a seat opens up</p>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="mb-4 p-3 rounded-[12px] bg-[#D5F5EF] text-[#0F766E] text-sm">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="mb-4 p-3 rounded-[12px] bg-[#FEE2E2] text-[#991B1B] text-sm">@TempData["Error"]</div>
+    }
+
+    @if (Model == null || !Model.Any())
+    {
+        <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-12 text-center max-w-lg mx-auto">
+            <div class="w-12 h-12 rounded-full bg-[#E8EAFB] text-[#3341C4] flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="clock" class="w-6 h-6"></i>
+            </div>
+            <h4 class="text-lg font-bold text-[#0F172A]">You are not on any waiting list</h4>
+            <p class="text-sm text-[#475569] mt-1">When a session is full, you can join its waiting list.</p>
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            @foreach (var e in Model)
+            {
+                var badge = e.Status?.ToLower() switch
+                {
+                    "waiting" => "bg-amber-50 text-amber-800",
+                    "notified" => "bg-[#E8EAFB] text-[#3341C4]",
+                    "accepted" => "bg-[#D5F5EF] text-[#0F766E]",
+                    "expired" => "bg-[#FEE2E2] text-[#991B1B]",
+                    _ => "bg-slate-100 text-[#475569]"
+                };
+                var isNotified = e.Status == "Notified";
+                var isActive = isNotified || e.Status == "Waiting";
+
+                <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 space-y-4 shadow-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-lg font-bold text-[#0F172A]">@e.VenueName</h3>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold @badge">@e.Status</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3 text-sm">
+                        <div class="p-3 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0]">
+                            <span class="text-xs text-[#475569] block">Session</span>
+                            <strong class="text-[#0F172A] text-xs">@(e.SessionStartAt.HasValue ? e.SessionStartAt.Value.ToLocalTime().ToString("dd MMM, HH:mm") : "-")</strong>
+                        </div>
+                        <div class="p-3 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0]">
+                            <span class="text-xs text-[#475569] block">Guests</span>
+                            <strong class="text-[#0F172A]">@e.PartySize</strong>
+                        </div>
+                        <div class="p-3 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0]">
+                            <span class="text-xs text-[#475569] block">Position</span>
+                            <strong class="text-[#0F172A]">@(e.Position > 0 ? $"#{e.Position}" : "-")</strong>
+                        </div>
+                    </div>
+
+                    @if (isNotified && e.OfferExpiresAt.HasValue)
+                    {
+                        var expires = DateTime.SpecifyKind(e.OfferExpiresAt.Value, DateTimeKind.Utc).ToString("o");
+
+                        <div class="p-3.5 rounded-[12px] bg-[#E8EAFB]/60 border border-[#3341C4]/20 text-sm">
+                            <div class="font-semibold text-[#3341C4]">A seat is available for you!</div>
+                            <div class="text-xs text-[#475569] mt-1">Time left to confirm: <strong class="text-[#0F172A]" data-expires="@expires">--:--</strong></div>
+                        </div>
+
+                        <form asp-controller="WaitingList" asp-action="Accept" asp-route-id="@e.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="w-full py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition">
+                                Accept the seat
+                            </button>
+                        </form>
+                    }
+
+                    @if (isActive)
+                    {
+                        <form asp-controller="WaitingList" asp-action="Leave" asp-route-id="@e.Id" method="post"
+                              onsubmit="return confirm('Leave this waiting list?');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="w-full py-2 text-xs font-semibold text-red-600 hover:bg-red-50 border border-red-200 rounded-[12px] transition">
+                                Leave waiting list
+                            </button>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script>
+        function tick() {
+            document.querySelectorAll('[data-expires]').forEach(el => {
+                const left = Date.parse(el.dataset.expires) - Date.now();
+                if (left <= 0) { el.innerText = 'Expired'; return; }
+                const m = Math.floor(left / 60000);
+                const s = Math.floor((left % 60000) / 1000);
+                el.innerText = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+            });
+        }
+        tick();
+        setInterval(tick, 1000);
+    </script>
+}

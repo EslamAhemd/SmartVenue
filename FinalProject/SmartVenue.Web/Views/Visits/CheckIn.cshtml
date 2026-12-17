@@ -1,0 +1,415 @@
+﻿
+@model SmartVenue.Business.DTOs.Ticketing.CheckInDto
+
+@{
+    ViewData["Title"] = "QR Check In";
+}
+
+<section class="max-w-lg mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+
+    <div class="mb-6">
+        <a asp-controller="Visits"
+           asp-action="Index"
+           asp-route-venueId="@ViewBag.VenueId"
+           class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475569] hover:text-[#0F172A]">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Back to Visits Dashboard</span>
+        </a>
+    </div>
+
+    <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 sm:p-8 space-y-5">
+
+        <!-- Header -->
+        <div class="flex items-center justify-between">
+            <div>
+                <h1 class="text-2xl font-bold text-[#3341C4]">
+                    QR Gate Scanner
+                </h1>
+                <p class="text-xs text-[#475569] mt-0.5">
+                    Scan or enter a QR ticket token to register visitor entry
+                </p>
+            </div>
+
+            <span class="px-3 py-1 rounded-full bg-[#E8EAFB] text-[#3341C4] text-xs font-semibold">
+                Reception
+            </span>
+        </div>
+
+        <!-- Scanner Method Selection -->
+        <div>
+            <p class="text-xs font-semibold text-[#475569] mb-3">
+                Choose Check-In Method
+            </p>
+
+            <div class="grid grid-cols-2 gap-3">
+
+                <button type="button"
+                        id="manualModeBtn"
+                        class="border-2 border-[#3341C4] bg-[#EEF0FF] rounded-[12px] p-4 text-center transition">
+
+                    <i data-lucide="keyboard"
+                       class="w-6 h-6 mx-auto mb-2 text-[#3341C4]"></i>
+
+                    <span class="block text-sm font-bold text-[#3341C4]">
+                        Manual Entry
+                    </span>
+
+                    <span class="block text-[11px] text-[#64748B] mt-1">
+                        Enter token manually
+                    </span>
+                </button>
+
+                <button type="button"
+                        id="cameraModeBtn"
+                        class="border-2 border-[#E2E8F0] hover:border-[#3341C4] rounded-[12px] p-4 text-center transition">
+
+                    <i data-lucide="camera"
+                       class="w-6 h-6 mx-auto mb-2 text-[#475569]"></i>
+
+                    <span class="block text-sm font-bold text-[#475569]">
+                        Camera Scanner
+                    </span>
+
+                    <span class="block text-[11px] text-[#64748B] mt-1">
+                        Scan QR using camera
+                    </span>
+                </button>
+
+            </div>
+        </div>
+
+        <!-- Manual Mode Information -->
+        <div id="manualPanel"
+             class="p-3 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0]">
+
+            <div class="flex items-center gap-2 mb-1">
+                <i data-lucide="keyboard"
+                   class="w-4 h-4 text-[#3341C4]"></i>
+
+                <span class="text-sm font-semibold text-[#3341C4]">
+                    Manual Token Entry
+                </span>
+            </div>
+
+            <p class="text-xs text-[#64748B]">
+                Paste the original QR ticket token into the field below.
+            </p>
+        </div>
+
+        <!-- Camera Mode -->
+        <div id="cameraPanel" class="hidden space-y-3">
+
+            <div class="p-3 rounded-[12px] bg-[#EEF0FF] border border-[#D9DDFB]">
+
+                <div class="flex items-center gap-2 mb-1">
+                    <i data-lucide="camera"
+                       class="w-4 h-4 text-[#3341C4]"></i>
+
+                    <span class="text-sm font-semibold text-[#3341C4]">
+                        Camera QR Scanner
+                    </span>
+                </div>
+
+                <p class="text-xs text-[#64748B]">
+                    Press Start Camera and allow camera access to scan the QR ticket.
+                </p>
+            </div>
+
+            <div id="qr-reader"
+                 class="w-full overflow-hidden rounded-[12px] border border-[#E2E8F0]">
+            </div>
+
+            <div class="flex gap-2">
+
+                <button type="button"
+                        id="startCameraBtn"
+                        class="flex-1 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition flex items-center justify-center gap-2">
+
+                    <i data-lucide="camera" class="w-4 h-4"></i>
+                    Start Camera
+                </button>
+
+                <button type="button"
+                        id="stopCameraBtn"
+                        disabled
+                        class="flex-1 py-2.5 bg-[#E2E8F0] text-[#64748B] text-sm font-semibold rounded-[12px] transition disabled:opacity-50">
+
+                    Stop Camera
+                </button>
+
+            </div>
+
+            <p id="cameraStatus"
+               class="text-xs text-[#64748B]"
+               aria-live="polite">
+                Camera is not running.
+            </p>
+        </div>
+
+        <!-- Check-In Form -->
+        <form asp-controller="Visits"
+              asp-action="CheckIn"
+              asp-route-venueId="@ViewBag.VenueId"
+              method="post"
+              class="space-y-4">
+
+            @Html.AntiForgeryToken()
+
+            <div asp-validation-summary="ModelOnly"
+                 class="p-3 rounded-[12px] bg-[#FEE2E2] text-[#991B1B] text-xs font-semibold empty:hidden">
+            </div>
+
+            <!-- Token Section: Hidden in Camera Mode until QR is scanned -->
+            <div id="tokenSection" class="space-y-4">
+
+                <div>
+                    <label asp-for="Token"
+                           class="block text-xs font-semibold text-[#475569] mb-1.5">
+                        QR Ticket Token
+                    </label>
+
+                    <textarea asp-for="Token"
+                              id="ticketToken"
+                              rows="3"
+                              placeholder="Paste or scan the original QR token..."
+                              class="w-full px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm font-mono outline-none focus:border-[#3341C4]"></textarea>
+
+                    <span asp-validation-for="Token"
+                          class="text-xs text-red-600 mt-1 block">
+                    </span>
+
+                    <p class="text-[11px] text-[#64748B] mt-1">
+                        Enter the original ticket token, not its hash.
+                    </p>
+                </div>
+
+                <!-- Confirm Check In -->
+                <button type="submit"
+                        class="w-full py-2.5 bg-[#0F766E] hover:opacity-90 text-white text-sm font-semibold rounded-[12px] transition flex items-center justify-center gap-1.5">
+
+                    <i data-lucide="check-circle" class="w-4 h-4"></i>
+                    <span>Confirm Check In</span>
+                </button>
+
+            </div>
+
+        </form>
+
+        <!-- Cancel -->
+        <a asp-controller="Visits"
+           asp-action="Index"
+           asp-route-venueId="@ViewBag.VenueId"
+           class="block w-full py-2.5 border border-[#E2E8F0] text-[#475569] text-sm font-semibold rounded-[12px] text-center">
+            Cancel
+        </a>
+
+    </div>
+</section>
+
+@section Scripts {
+
+    <partial name="_ValidationScriptsPartial" />
+
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const manualModeBtn = document.getElementById("manualModeBtn");
+            const cameraModeBtn = document.getElementById("cameraModeBtn");
+
+            const manualPanel = document.getElementById("manualPanel");
+            const cameraPanel = document.getElementById("cameraPanel");
+
+            const tokenSection = document.getElementById("tokenSection");
+            const tokenInput = document.getElementById("ticketToken");
+
+            const startCameraBtn = document.getElementById("startCameraBtn");
+            const stopCameraBtn = document.getElementById("stopCameraBtn");
+
+            const cameraStatus = document.getElementById("cameraStatus");
+
+            let html5QrCode = null;
+            let cameraRunning = false;
+
+            // Update selected method button appearance
+            function updateModeButtons(isCameraMode) {
+
+                if (isCameraMode) {
+
+                    cameraModeBtn.classList.add(
+                        "border-[#3341C4]",
+                        "bg-[#EEF0FF]"
+                    );
+
+                    cameraModeBtn.classList.remove("border-[#E2E8F0]");
+
+                    manualModeBtn.classList.remove(
+                        "border-[#3341C4]",
+                        "bg-[#EEF0FF]"
+                    );
+
+                    manualModeBtn.classList.add("border-[#E2E8F0]");
+
+                } else {
+
+                    manualModeBtn.classList.add(
+                        "border-[#3341C4]",
+                        "bg-[#EEF0FF]"
+                    );
+
+                    manualModeBtn.classList.remove("border-[#E2E8F0]");
+
+                    cameraModeBtn.classList.remove(
+                        "border-[#3341C4]",
+                        "bg-[#EEF0FF]"
+                    );
+
+                    cameraModeBtn.classList.add("border-[#E2E8F0]");
+                }
+            }
+
+            // Manual Entry Mode
+            function selectManualMode() {
+
+                manualPanel.classList.remove("hidden");
+                cameraPanel.classList.add("hidden");
+
+                tokenSection.classList.remove("hidden");
+
+                updateModeButtons(false);
+
+                stopCamera();
+            }
+
+            // Camera Scanner Mode
+            function selectCameraMode() {
+
+                manualPanel.classList.add("hidden");
+                cameraPanel.classList.remove("hidden");
+
+                // Hide token field until QR is successfully scanned
+                tokenSection.classList.add("hidden");
+
+                updateModeButtons(true);
+            }
+
+            // Start Camera
+            async function startCamera() {
+
+                if (cameraRunning) return;
+
+                if (typeof Html5Qrcode === "undefined") {
+
+                    cameraStatus.textContent =
+                        "QR scanner library could not be loaded. Check your internet connection.";
+
+                    return;
+                }
+
+                try {
+
+                    html5QrCode = new Html5Qrcode("qr-reader");
+
+                    cameraStatus.textContent = "Starting camera...";
+
+                    await html5QrCode.start(
+                        { facingMode: "environment" },
+                        {
+                            fps: 10,
+                            qrbox: {
+                                width: 250,
+                                height: 250
+                            }
+                        },
+                        async function (decodedText) {
+
+                            // Put scanned token into the input
+                            tokenInput.value = decodedText;
+
+                            // Show token and Confirm button after successful scan
+                            tokenSection.classList.remove("hidden");
+
+                            cameraStatus.textContent =
+                                "QR code scanned successfully. Review the token and press Confirm Check In.";
+
+                            // Stop camera after successful scan
+                            await stopCamera();
+                        },
+                        function () {
+                            // Ignore frames where no QR code is detected.
+                        }
+                    );
+
+                    cameraRunning = true;
+
+                    startCameraBtn.disabled = true;
+                    stopCameraBtn.disabled = false;
+
+                    cameraStatus.textContent =
+                        "Camera is running. Point it at the QR ticket.";
+
+                }
+                catch (error) {
+
+                    cameraStatus.textContent =
+                        "Could not start camera. Please allow camera access and try again.";
+
+                    console.error(error);
+
+                    html5QrCode = null;
+                    cameraRunning = false;
+                }
+            }
+
+            // Stop Camera
+            async function stopCamera() {
+
+                if (!html5QrCode || !cameraRunning) return;
+
+                try {
+
+                    await html5QrCode.stop();
+                    await html5QrCode.clear();
+
+                }
+                catch (error) {
+
+                    console.error(error);
+
+                }
+                finally {
+
+                    cameraRunning = false;
+
+                    startCameraBtn.disabled = false;
+                    stopCameraBtn.disabled = true;
+                }
+            }
+
+            // Event Listeners
+            manualModeBtn.addEventListener("click", selectManualMode);
+
+            cameraModeBtn.addEventListener("click", selectCameraMode);
+
+            startCameraBtn.addEventListener("click", startCamera);
+
+            stopCameraBtn.addEventListener("click", stopCamera);
+
+            // Manual Entry is selected by default
+            selectManualMode();
+
+            // Stop camera when leaving the page
+            window.addEventListener("beforeunload", function () {
+
+                if (html5QrCode && cameraRunning) {
+
+                    html5QrCode.stop().catch(function () { });
+
+                }
+
+            });
+
+        });
+    </script>
+}

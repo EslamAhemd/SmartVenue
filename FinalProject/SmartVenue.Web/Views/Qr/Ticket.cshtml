@@ -1,0 +1,106 @@
+﻿
+@model SmartVenue.Business.DTOs.Ticketing.QrTicketDto
+
+@{
+    ViewData["Title"] = "QR Ticket";
+
+    bool isSubscription = Model.CustomerSubscriptionId.HasValue;
+    string ticketSource = isSubscription
+        ? "Subscription"
+        : "Booking / Walk-In";
+}
+
+<section class="max-w-lg mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+
+    <a asp-controller="Home"
+       asp-action="Index"
+       class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475569] hover:text-[#0F172A] mb-6">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Back to Home</span>
+    </a>
+
+    <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 sm:p-8 text-center space-y-5">
+
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D5F5EF] text-[#0F766E] text-xs font-semibold">
+            @Model.Status
+        </div>
+
+        <h1 class="text-2xl font-bold text-[#0F172A]">QR Ticket</h1>
+
+        <p class="text-xs text-[#475569]">
+            Ticket #@Model.Id
+        </p>
+
+        <div class="text-sm text-[#475569] space-y-1">
+            <p>
+                Ticket Type:
+                <strong class="text-[#0F172A]">@ticketSource</strong>
+            </p>
+
+            @if (isSubscription)
+            {
+                <p>
+                    Subscription #:
+                    <strong class="text-[#0F172A]">
+                        @Model.CustomerSubscriptionId
+                    </strong>
+                </p>
+            }
+            else if (Model.BookingId.HasValue)
+            {
+                <p>
+                    Booking #:
+                    <strong class="text-[#0F172A]">
+                        @Model.BookingId
+                    </strong>
+                </p>
+            }
+        </div>
+
+        @if (ViewBag.QrCodeImage != null)
+        {
+            <div class="p-4 bg-[#F6F7FB] rounded-[12px] border border-[#E2E8F0] inline-block">
+                <img src="data:image/png;base64,@ViewBag.QrCodeImage"
+                     alt="QR Ticket"
+                     class="w-56 h-56 mx-auto" />
+            </div>
+        }
+        else
+        {
+            <p class="text-sm text-amber-600">
+                QR image is not available. The original token is only shown immediately after ticket generation.
+            </p>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.Token))
+        {
+            <div class="p-3 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0] text-left">
+                <span class="text-[11px] font-bold uppercase text-[#475569] block mb-1">
+                    QR Token
+                </span>
+
+                <code class="text-xs text-[#3341C4] break-all select-all">
+                    @Model.Token
+                </code>
+            </div>
+        }
+
+        <div class="grid grid-cols-2 gap-3 text-xs text-[#475569] pt-2 border-t border-[#E2E8F0]">
+
+            <div>
+                Issued:
+                <strong class="text-[#0F172A]">
+                    @Model.IssuedAt.ToLocalTime().ToString("g")
+                </strong>
+            </div>
+
+            <div>
+                Expires:
+                <strong class="text-[#0F172A]">
+                    @(Model.ExpiresAt?.ToLocalTime().ToString("g") ?? "Never")
+                </strong>
+            </div>
+
+        </div>
+    </div>
+</section>

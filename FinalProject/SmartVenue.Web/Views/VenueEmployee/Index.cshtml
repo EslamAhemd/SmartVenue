@@ -1,0 +1,204 @@
+﻿
+@using SmartVenue.Business.DTOs.VenueEmployee
+@model List<VenueEmployeeDto>
+
+@{
+    ViewData["Title"] = "Venue Employees";
+    var venueId = (int)ViewBag.VenueId;
+    ViewData["ActiveTab"] = "Employees";
+}
+
+<div class="min-h-screen flex bg-[#F6F7FB]">
+
+    <partial name="~/Views/Venue/_OwnerSidebar.cshtml" model="@venueId" />
+
+    <!-- Main Content -->
+    <main class="flex-1 p-6 sm:p-8 max-w-6xl mx-auto w-full">
+
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+            <div>
+                <h1 class="text-[28px] font-bold text-[#0F172A]">
+                    Employee Management
+                </h1>
+                <p class="text-sm text-[#475569] mt-1">
+                    Manage your venue employees and their permissions.
+                </p>
+            </div>
+
+            <a asp-controller="VenueEmployee"
+               asp-action="Create"
+               asp-route-venueId="@venueId"
+               class="px-5 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white font-semibold text-sm rounded-[12px] inline-flex items-center gap-2">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                Add Employee
+            </a>
+        </div>
+
+        <!-- Messages -->
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div class="mb-5 p-4 rounded-[12px] bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+                @TempData["SuccessMessage"]
+            </div>
+        }
+
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="mb-5 p-4 rounded-[12px] bg-red-50 border border-red-200 text-red-800 text-sm">
+                @TempData["ErrorMessage"]
+            </div>
+        }
+
+        <!-- Employees Table -->
+        <div class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden">
+
+            <div class="px-6 py-4 border-b border-[#E2E8F0]">
+                <h2 class="text-lg font-semibold text-[#0F172A]">
+                    Venue Employees
+                </h2>
+                <p class="text-xs text-[#475569] mt-1">
+                    @Model.Count employee(s) assigned to this venue.
+                </p>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-start border-collapse">
+
+                    <thead>
+                        <tr class="bg-[#F6F7FB] border-b border-[#E2E8F0] text-xs font-semibold text-[#475569]">
+                            <th class="py-4 px-6 text-start">Employee</th>
+                            <th class="py-4 px-6 text-start">Permissions</th>
+                            <th class="py-4 px-6 text-start">Status</th>
+                            <th class="py-4 px-6 text-start">Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody class="divide-y divide-[#E2E8F0] text-sm">
+
+                        @if (Model.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="4" class="py-12 text-center text-[#64748B]">
+                                    <i data-lucide="users" class="w-8 h-8 mx-auto mb-3"></i>
+                                    <p class="font-semibold">No employees found</p>
+                                    <p class="text-xs mt-1">Add your first employee to get started.</p>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var employee in Model)
+                            {
+                                <tr class="hover:bg-[#F6F7FB]/60 transition">
+
+                                    <td class="py-4 px-6">
+                                        <div class="font-semibold text-[#0F172A]">
+                                            @employee.EmployeeName
+                                        </div>
+                                        <div class="text-xs text-[#64748B] mt-1">
+                                            @employee.Email
+                                        </div>
+                                    </td>
+
+                                    <td class="py-4 px-6">
+                                        <div class="flex flex-wrap gap-1.5">
+
+                                            @if (employee.CanScanTickets)
+                                            {
+                                                <span class="px-2 py-1 rounded-full text-[11px] bg-blue-50 text-blue-700">
+                                                    Scan Tickets
+                                                </span>
+                                            }
+
+                                            @if (employee.CanRegisterWalkIn)
+                                            {
+                                                <span class="px-2 py-1 rounded-full text-[11px] bg-purple-50 text-purple-700">
+                                                    Register Walk-in
+                                                </span>
+                                            }
+
+                                            @if (employee.CanAdjustOccupancy)
+                                            {
+                                                <span class="px-2 py-1 rounded-full text-[11px] bg-amber-50 text-amber-700">
+                                                    Adjust Occupancy
+                                                </span>
+                                            }
+
+                                            @if (!employee.CanScanTickets &&
+                                                 !employee.CanRegisterWalkIn &&
+                                                 !employee.CanAdjustOccupancy)
+                                            {
+                                                <span class="text-xs text-[#94A3B8]">
+                                                    No permissions
+                                                </span>
+                                            }
+                                        </div>
+                                    </td>
+
+                                    <td class="py-4 px-6">
+                                        @if (employee.IsActive)
+                                        {
+                                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#D5F5EF] text-[#0F766E]">
+                                                Active
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">
+                                                Inactive
+                                            </span>
+                                        }
+                                    </td>
+
+                                    <td class="py-4 px-6">
+                                        <div class="flex items-center gap-3">
+
+                                            <a asp-controller="VenueEmployee"
+                                               asp-action="Edit"
+                                               asp-route-id="@employee.Id"
+                                               class="text-[#3341C4] hover:text-[#232F9A] font-semibold text-xs">
+                                                Edit
+                                            </a>
+
+                                            @if (employee.IsActive)
+                                            {
+                                                <form asp-controller="VenueEmployee"
+                                                      asp-action="Deactivate"
+                                                      method="post"
+                                                      onsubmit="return confirm('Are you sure you want to deactivate this employee?');">
+
+                                                    @Html.AntiForgeryToken()
+
+                                                    <input type="hidden" name="id" value="@employee.Id" />
+
+                                                    <button type="submit"
+                                                            class="text-red-600 hover:text-red-800 font-semibold text-xs">
+                                                        Deactivate
+                                                    </button>
+                                                </form>
+                                            }
+
+                                        </div>
+                                    </td>
+
+                                </tr>
+                            }
+                        }
+
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="mt-6">
+            <a asp-controller="Venue"
+               asp-action="Index"
+               asp-route-venueId="@venueId"
+               class="text-sm font-semibold text-[#3341C4] hover:text-[#232F9A]">
+                ← Back to Dashboard
+            </a>
+        </div>
+
+    </main>
+</div>

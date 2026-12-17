@@ -1,0 +1,140 @@
+﻿
+@model SmartVenue.Business.DTOs.VenueEmployee.CreateVenueEmployeeDto
+
+@{
+    ViewData["Title"] = "Add Employee";
+}
+
+<div class="min-h-screen bg-[#F6F7FB] flex">
+
+    <main class="flex-1 p-6 sm:p-8 max-w-4xl mx-auto w-full">
+
+        <div class="mb-8">
+            <a asp-controller="VenueEmployee"
+               asp-action="Index"
+               asp-route-venueId="@Model.VenueId"
+               class="text-sm font-semibold text-[#3341C4]">
+                ← Back to Employees
+            </a>
+
+            <h1 class="text-[28px] font-bold text-[#0F172A] mt-5">
+                Add New Employee
+            </h1>
+
+            <p class="text-sm text-[#475569] mt-1">
+                Assign an existing platform user to your venue and configure permissions.
+            </p>
+        </div>
+
+        <form asp-controller="VenueEmployee"
+              asp-action="Create"
+              method="post"
+              class="bg-white border border-[#E2E8F0] rounded-[12px] p-6 sm:p-8 space-y-6">
+
+            @Html.AntiForgeryToken()
+
+            <input type="hidden" asp-for="VenueId" />
+
+            <div>
+                <label asp-for="UserId"
+                       class="block text-sm font-semibold text-[#0F172A] mb-2">
+                    User ID
+                </label>
+
+                <input asp-for="UserId"
+                       type="number"
+                       min="1"
+                       placeholder="Enter the existing user's ID"
+                       class="w-full px-4 py-3 border border-[#E2E8F0] rounded-[12px] outline-none focus:border-[#3341C4]" />
+
+                <span asp-validation-for="UserId"
+                      class="text-xs text-red-600"></span>
+
+                <p class="text-xs text-[#64748B] mt-2">
+                    Enter the ID of a user who already has an account on SmartVenue.
+                </p>
+            </div>
+
+            <div class="border-t border-[#E2E8F0] pt-5">
+                <h2 class="text-lg font-semibold text-[#0F172A]">
+                    Employee Permissions
+                </h2>
+
+                <p class="text-xs text-[#64748B] mt-1 mb-5">
+                    Select the operations this employee is allowed to perform.
+                </p>
+
+                <div class="space-y-4">
+
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input asp-for="CanScanTickets"
+                               type="checkbox"
+                               class="mt-1 w-4 h-4 accent-[#3341C4]" />
+
+                        <span>
+                            <span class="block text-sm font-semibold text-[#0F172A]">
+                                Scan Tickets
+                            </span>
+                            <span class="block text-xs text-[#64748B]">
+                                Allow the employee to scan QR tickets and manage visitor entry and exit.
+                            </span>
+                        </span>
+                    </label>
+
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input asp-for="CanRegisterWalkIn"
+                               type="checkbox"
+                               class="mt-1 w-4 h-4 accent-[#3341C4]" />
+
+                        <span>
+                            <span class="block text-sm font-semibold text-[#0F172A]">
+                                Register Walk-in Visitors
+                            </span>
+                            <span class="block text-xs text-[#64748B]">
+                                Allow the employee to register visitors without an online booking.
+                            </span>
+                        </span>
+                    </label>
+
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input asp-for="CanAdjustOccupancy"
+                               type="checkbox"
+                               class="mt-1 w-4 h-4 accent-[#3341C4]" />
+
+                        <span>
+                            <span class="block text-sm font-semibold text-[#0F172A]">
+                                Adjust Occupancy
+                            </span>
+                            <span class="block text-xs text-[#64748B]">
+                                Allow the employee to make manual occupancy adjustments.
+                            </span>
+                        </span>
+                    </label>
+
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 pt-5 border-t border-[#E2E8F0]">
+
+                <button type="submit"
+                        class="px-6 py-3 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition">
+                    Add Employee
+                </button>
+
+                <a asp-controller="VenueEmployee"
+                   asp-action="Index"
+                   asp-route-venueId="@Model.VenueId"
+                   class="px-6 py-3 bg-[#F6F7FB] hover:bg-[#E2E8F0] text-[#475569] text-sm font-semibold rounded-[12px] text-center transition">
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </main>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,76 @@
+@model SmartVenue.Web.ViewModels.Venue.VenueExploreViewModel
+@{
+    ViewData["Title"] = "Explore Venues";
+}
+
+<section class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    <div class="flex flex-col gap-5 mb-8">
+        <div>
+            <h1 class="text-[28px] font-bold text-[#0F172A]">Explore Venues</h1>
+            <p class="text-sm text-[#475569]">Partnered instant QR bookings, external venues, live occupancy &amp; weekly schedules · Showing @Model.TotalCount venues</p>
+        </div>
+
+        <form method="get" asp-controller="VenueDiscovery" asp-action="Explore" class="bg-white p-4 rounded-[12px] border border-[#E2E8F0] flex flex-wrap items-center gap-3">
+            <div class="relative flex-1 min-w-[200px]">
+                <input type="text" name="what" value="@Model.SearchWhat" placeholder="Search by name, area, or description..." class="w-full px-3.5 py-2 pl-9 bg-white border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+                <i data-lucide="search" class="w-4 h-4 text-[#475569] absolute left-3 top-2.5"></i>
+            </div>
+
+            <input type="text" name="where" value="@Model.SearchWhere" placeholder="City..." class="px-3.5 py-2 bg-white border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4] w-36">
+
+            <select name="category" onchange="this.form.submit()" class="px-3.5 py-2 bg-white border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+                <option value="All" selected="@(Model.CategoryFilter == "All")">All Categories</option>
+                <option value="Swimming Pools" selected="@(Model.CategoryFilter == "Swimming Pools")">Swimming Pools</option>
+                <option value="Gyms" selected="@(Model.CategoryFilter == "Gyms")">Gyms</option>
+                <option value="Cinemas" selected="@(Model.CategoryFilter == "Cinemas")">Cinemas</option>
+                <option value="GamingCenter" selected="@(Model.CategoryFilter == "GamingCenter")">Gaming Centers</option>
+                <option value="Sports Clubs" selected="@(Model.CategoryFilter == "Sports Clubs")">Sports Clubs</option>
+            </select>
+
+            <select name="crowdLevel" onchange="this.form.submit()" class="px-3.5 py-2 bg-white border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+                <option value="" selected="@(string.IsNullOrEmpty(Model.CrowdLevel))">Any Crowd</option>
+                <option value="Available" selected="@(Model.CrowdLevel == "Available" || Model.CrowdLevel == "Low")">Available</option>
+                <option value="Crowded" selected="@(Model.CrowdLevel == "Crowded" || Model.CrowdLevel == "Moderate")">Crowded</option>
+                <option value="Full" selected="@(Model.CrowdLevel == "Full" || Model.CrowdLevel == "Busy")">Full</option>
+            </select>
+
+            <select name="minRating" onchange="this.form.submit()" class="px-3.5 py-2 bg-white border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+                <option value="" selected="@(!Model.MinRating.HasValue)">Any Rating</option>
+                <option value="4.5" selected="@(Model.MinRating == 4.5m)">4.5+ ★</option>
+                <option value="4.0" selected="@(Model.MinRating == 4.0m)">4.0+ ★</option>
+                <option value="3.5" selected="@(Model.MinRating == 3.5m)">3.5+ ★</option>
+            </select>
+
+            <select name="partnership" onchange="this.form.submit()" class="px-3.5 py-2 bg-white border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]">
+                <option value="All" selected="@(Model.PartnershipFilter == "All")">All Venues</option>
+                <option value="Contracted" selected="@(Model.PartnershipFilter == "Contracted")">SmartVenue Partners</option>
+                <option value="Unpartnered" selected="@(Model.PartnershipFilter == "Unpartnered")">External Booking</option>
+            </select>
+
+            <button type="submit" class="px-4 py-2 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition">
+                Filter
+            </button>
+        </form>
+    </div>
+
+    @if (Model.Venues.Count == 0)
+    {
+        <div class="bg-white p-12 rounded-[12px] border border-[#E2E8F0] text-center max-w-xl mx-auto">
+            <div class="w-12 h-12 rounded-full bg-[#E8EAFB] text-[#3341C4] flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="map-pin-off" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-[#0F172A]">No venues found</h3>
+            <p class="text-sm text-[#475569] mt-1">Try broadening your search filters or resetting all options.</p>
+            <a asp-controller="VenueDiscovery" asp-action="Explore" class="mt-4 inline-block px-4 py-2 bg-[#3341C4] text-white text-sm font-semibold rounded-[12px]">Reset Filters</a>
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            @foreach (var v in Model.Venues)
+            {
+                <partial name="_VenueCard" model="v" />
+            }
+        </div>
+    }
+</section>

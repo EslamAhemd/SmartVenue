@@ -1,0 +1,48 @@
+﻿@model SmartVenue.Web.ViewModels.Insights.OwnerInsightsViewModel
+@{ ViewData["Title"] = "Venue Insights"; var d = Model.Dashboard; }
+<section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+    @if (Model.Venues.Count == 0)
+    {
+        <p class="text-sm text-[#475569]">You do not have a venue yet.</p>
+        return;
+    }
+    <form method="get" class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="block text-xs font-semibold text-[#475569] mb-1">Venue</label>
+            <select name="venueId" class="px-3 py-2 border border-[#E2E8F0] rounded-[10px] text-sm bg-white">
+                @foreach (var v in Model.Venues) { <option value="@v.Id" selected="@(v.Id == Model.VenueId)">@v.Name</option> }
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-[#475569] mb-1">Period</label>
+            <select name="days" class="px-3 py-2 border border-[#E2E8F0] rounded-[10px] text-sm bg-white">
+                @foreach (var n in new[] { 7, 30, 90, 365 }) { <option value="@n" selected="@(n == Model.Days)">Last @n days</option> }
+            </select>
+        </div>
+        <button class="px-4 py-2 rounded-[10px] bg-[#3341C4] text-white text-sm font-semibold">Apply</button>
+    </form>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">Bookings</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@d.TotalBookings</div></div><div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">Revenue</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@d.TotalRevenue.ToString("N2") EGP</div></div><div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">Cancel rate</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@(d.TotalBookings == 0 ? 0 : Math.Round(d.CancelledBookings * 100.0 / d.TotalBookings, 1))%</div></div><div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><div class="text-xs font-semibold text-[#475569]">No-show rate</div><div class="text-2xl font-bold text-[#0F172A] mt-1">@(d.TotalBookings == 0 ? 0 : Math.Round(d.NoShowBookings * 100.0 / d.TotalBookings, 1))%</div></div>
+    </div>
+    <div class="grid lg:grid-cols-2 gap-6">
+        <div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><h2 class="font-bold text-sm mb-3">Revenue</h2><canvas id="revenueChart" height="200"></canvas></div>
+        <div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5"><h2 class="font-bold text-sm mb-3">Bookings by outcome</h2><canvas id="statusChart" height="200"></canvas></div>
+        <div class="bg-white border border-[#E2E8F0] rounded-[14px] p-5 lg:col-span-2">
+            <h2 class="font-bold text-sm mb-3">Peak hours (check-ins)</h2>
+            @if (Model.PeakHoursNote != null) { <p class="text-xs text-[#475569]">@Model.PeakHoursNote</p> }
+            <canvas id="peakChart" height="120"></canvas>
+        </div>
+    </div>
+</section>
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        const revenue = @Json.Serialize(Model.Revenue.Select(r => new { l = r.PeriodStartUtc.ToString("yyyy-MM-dd"), v = r.TotalRevenue }));
+        const peaks = @Json.Serialize(Model.PeakHours.GroupBy(p => p.Hour).Select(g => new { h = g.Key, v = g.Sum(x => x.VisitCount) }).OrderBy(x => x.h));
+        const hours = Array.from({ length: 24 }, (_, i) => i);
+        new Chart(revenueChart, { type: "line", data: { labels: revenue.map(x => x.l), datasets: [{ label: "EGP", data: revenue.map(x => x.v), borderColor: "#3341C4", tension: .3 }] }, options: { plugins: { legend: { display: false } } } });
+        new Chart(statusChart, { type: "doughnut", data: { labels: ["Confirmed", "Cancelled", "Expired", "No-show"], datasets: [{ data: [@d.ConfirmedBookings, @d.CancelledBookings, @d.ExpiredBookings, @d.NoShowBookings], backgroundColor: ["#0F766E", "#DC2626", "#94A3B8", "#F59E0B"] }] } });
+        new Chart(peakChart, { type: "bar", data: { labels: hours.map(h => h + ":00"), datasets: [{ label: "Check-ins", data: hours.map(h => (peaks.find(p => p.h === h) || { v: 0 }).v), backgroundColor: "#3341C4" }] }, options: { plugins: { legend: { display: false } } } });
+    </script>
+}

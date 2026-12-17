@@ -1,0 +1,110 @@
+﻿@model SmartVenue.Web.ViewModels.Visits.VisitDashboardViewModel
+@{
+    ViewData["Title"] = "Gate Check-In & Occupancy";
+}
+
+<section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D5F5EF] text-[#0F766E] text-xs font-semibold mb-2">
+                Reception Gate Terminal
+            </span>
+            <h1 class="text-[28px] font-bold text-[#0F172A]">Visit Management & Live Occupancy</h1>
+            <p class="text-sm text-[#475569]">Monitor visitors and manage venue entry and exit</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            <a asp-controller="Visits" asp-action="CheckIn" asp-route-venueId="@Model.VenueId" class="px-4 py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition inline-flex items-center gap-2 shadow-xs">
+                <i data-lucide="qr-code" class="w-4 h-4"></i>
+                <span>Scan QR / Check In</span>
+            </a>
+            <a asp-controller="WalkIn" asp-action="Create" asp-route-venueId="@Model.VenueId" class="px-4 py-2.5 bg-[#0F766E] hover:opacity-90 text-white text-sm font-semibold rounded-[12px] transition inline-flex items-center gap-2 shadow-xs">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                <span>Walk-In Registration</span>
+            </a>
+            <a asp-controller="OccupancyAdjustment" asp-action="Create" asp-route-venueId="@Model.VenueId" class="px-4 py-2.5 bg-white border border-[#E2E8F0] hover:bg-[#F6F7FB] text-[#0F172A] text-sm font-semibold rounded-[12px] transition inline-flex items-center gap-2">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                <span>Adjust Occupancy</span>
+            </a>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div class="bg-white p-5 rounded-[12px] border border-[#E2E8F0]">
+            <span class="text-xs font-medium text-[#475569]">Current Occupancy</span>
+            <div class="text-[28px] font-bold text-[#0F172A] mt-1">@Model.CurrentOccupancy</div>
+            <span class="text-xs text-[#3341C4] font-semibold">People currently inside</span>
+        </div>
+        <div class="bg-white p-5 rounded-[12px] border border-[#E2E8F0]">
+            <span class="text-xs font-medium text-[#475569]">Total Capacity</span>
+            <div class="text-[28px] font-bold text-[#0F172A] mt-1">@Model.TotalCapacity</div>
+            <span class="text-xs text-[#475569]">Maximum venue capacity</span>
+        </div>
+        <div class="bg-white p-5 rounded-[12px] border border-[#E2E8F0]">
+            <span class="text-xs font-medium text-[#475569]">Available Capacity</span>
+            <div class="text-[28px] font-bold text-[#0F766E] mt-1">@Model.AvailableCapacity</div>
+            <span class="text-xs text-[#0F766E] font-medium">Available spaces</span>
+        </div>
+        <div class="bg-white p-5 rounded-[12px] border border-[#E2E8F0]">
+            <span class="text-xs font-medium text-[#475569]">Active Visits</span>
+            <div class="text-[28px] font-bold text-[#0F172A] mt-1">@Model.ActiveVisitsCount</div>
+            <span class="text-xs text-[#475569]">Groups currently inside</span>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden">
+        <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+            <h3 class="text-base font-bold text-[#0F172A]">Active Visits</h3>
+            <span class="px-2.5 py-0.5 rounded-full bg-[#D5F5EF] text-[#0F766E] text-xs font-semibold">Live</span>
+        </div>
+
+        @if (!Model.ActiveVisits.Any())
+        {
+            <div class="p-12 text-center">
+                <h5 class="text-base font-bold text-[#0F172A]">No active visits</h5>
+                <p class="text-sm text-[#475569] mt-1">There are currently no visitors checked into this venue.</p>
+            </div>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full text-start border-collapse">
+                    <thead>
+                        <tr class="bg-[#F6F7FB] border-b border-[#E2E8F0] text-[13px] font-semibold text-[#475569]">
+                            <th class="py-3.5 px-6 text-start">Visit ID</th>
+                            <th class="py-3.5 px-6 text-start">Booking ID</th>
+                            <th class="py-3.5 px-6 text-start">Party Size</th>
+                            <th class="py-3.5 px-6 text-start">Check-in Time</th>
+                            <th class="py-3.5 px-6 text-start">Status</th>
+                            <th class="py-3.5 px-6 text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#E2E8F0] text-sm">
+                        @foreach (var visit in Model.ActiveVisits)
+                        {
+                            <tr class="hover:bg-[#F6F7FB]/60 transition">
+                                <td class="py-4 px-6 font-mono font-bold text-[#3341C4]">#@visit.Id</td>
+                                <td class="py-4 px-6">#@visit.BookingId</td>
+                                <td class="py-4 px-6 font-semibold">@visit.PartySize</td>
+                                <td class="py-4 px-6 text-[#475569]">@visit.CheckInAt.ToLocalTime().ToString("dd/MM/yyyy hh:mm tt")</td>
+                                <td class="py-4 px-6">
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#D5F5EF] text-[#0F766E]">In Progress</span>
+                                </td>
+                                <td class="py-4 px-6 text-end">
+                                    <form asp-controller="Visits" asp-action="CheckOut" method="post" class="inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="visitId" value="@visit.Id" />
+                                        <input type="hidden" name="venueId" value="@Model.VenueId" />
+                                        <button type="submit" onclick="return confirm('Confirm check-out for this visit?');" class="px-3.5 py-1.5 border border-red-200 hover:bg-red-50 text-red-600 text-xs font-semibold rounded-[8px] transition">
+                                            Check Out
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>

@@ -1,0 +1,56 @@
+﻿@model SmartVenue.Web.ViewModels.Identity.LoginViewModel
+@{
+    ViewData["Title"] = "Login";
+}
+
+<section class="min-h-[calc(100vh-10rem)] flex items-center justify-center px-4 py-12 bg-gradient-to-br from-[#F6F7FB] to-[#E8EAFB] fade-in">
+    <div class="w-full max-w-5xl grid md:grid-cols-2 bg-white rounded-3xl overflow-hidden shadow-xl border border-[#E2E8F0]">
+        <div class="hidden md:flex flex-col justify-between p-10 bg-gradient-to-br from-[#101A45] to-[#3341C4] text-white">
+            <div>
+                <div class="text-2xl font-extrabold mb-16">SmartVenue</div>
+                <p class="text-sm uppercase tracking-widest text-white/60 mb-4">Your venue experience</p>
+                <h1 class="text-4xl font-bold leading-tight mb-5">Welcome back.</h1>
+                <p class="text-white/75 leading-8">Discover great places, manage bookings and keep your digital QR passes in one convenient place.</p>
+            </div>
+            <div class="text-sm text-white/50">Discover · Book · Walk in with QR</div>
+        </div>
+
+        <div class="p-7 sm:p-10">
+            <a asp-controller="Home" asp-action="Index" class="text-sm text-[#475569] hover:text-[#0F172A] mb-8 inline-block">← Back to website</a>
+            <h2 class="text-3xl font-bold text-[#0F172A]">Sign in to your account</h2>
+            <form asp-controller="Auth" asp-action="Login" method="post" class="space-y-4 mt-6">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="p-3 rounded-[12px] bg-[#FEE2E2] text-[#991B1B] text-xs font-semibold empty:hidden"></div>
+                <input type="hidden" asp-for="ReturnUrl" />
+
+                <div>
+                    <label asp-for="Email" class="block text-sm font-semibold text-[#0F172A] mb-1.5"></label>
+                    <input asp-for="Email" class="w-full rounded-[12px] border border-[#CBD5E1] px-4 py-3 text-sm outline-none focus:border-[#3341C4]" autocomplete="username" />
+                    <span asp-validation-for="Email" class="text-xs text-red-600 mt-1 block"></span>
+                </div>
+
+                <div>
+                    <label asp-for="Password" class="block text-sm font-semibold text-[#0F172A] mb-1.5"></label>
+                    <input asp-for="Password" class="w-full rounded-[12px] border border-[#CBD5E1] px-4 py-3 text-sm outline-none focus:border-[#3341C4]" autocomplete="current-password" />
+                    <span asp-validation-for="Password" class="text-xs text-red-600 mt-1 block"></span>
+                </div>
+
+                <label class="flex items-center gap-2 text-sm text-[#475569] cursor-pointer">
+                    <input asp-for="RememberMe" class="rounded text-[#3341C4]" />
+                    <span>Remember me</span>
+                </label>
+
+                <button type="submit" class="w-full py-3.5 rounded-[12px] bg-[#3341C4] hover:bg-[#232F9A] text-white font-bold text-sm transition">
+                    Sign in
+                </button>
+            </form>
+            <p class="text-center text-sm text-[#475569] mt-7">
+                Don't have an account? <a asp-controller="Auth" asp-action="Register" class="font-bold text-[#3341C4] hover:underline">Create account</a>
+            </p>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

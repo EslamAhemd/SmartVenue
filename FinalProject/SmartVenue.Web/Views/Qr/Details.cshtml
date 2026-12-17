@@ -1,0 +1,59 @@
+@model SmartVenue.Business.DTOs.Ticketing.QrTicketDto
+@{
+    ViewData["Title"] = $"QR Ticket #{Model.Id}";
+    var isActive = string.Equals(Model.Status, "Active", StringComparison.OrdinalIgnoreCase);
+    var statusBadge = Model.Status?.ToLower() switch
+    {
+        "active" => "bg-[#D5F5EF] text-[#0F766E]",
+        "used" => "bg-[#E8EAFB] text-[#3341C4]",
+        "revoked" => "bg-[#FEE2E2] text-[#991B1B]",
+        _ => "bg-slate-100 text-[#475569]"
+    };
+}
+
+<section class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+    <a asp-controller="Booking" asp-action="Details" asp-route-id="@Model.BookingId" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475569] hover:text-[#0F172A] mb-6">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Back to Booking</span>
+    </a>
+
+    <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
+        <div class="flex items-center justify-between border-b border-[#E2E8F0] pb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-[12px] bg-[#E8EAFB] text-[#3341C4] flex items-center justify-center">
+                    <i data-lucide="qr-code" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-[#0F172A]">QR Ticket #@Model.Id</h1>
+                    <p class="text-xs text-[#475569]">Linked to Booking #@Model.BookingId</p>
+                </div>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-semibold @statusBadge">@Model.Status</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 text-sm">
+            <div class="p-3.5 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0]">
+                <span class="text-xs text-[#475569] block">Issued At</span>
+                <strong class="text-[#0F172A]">@Model.IssuedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</strong>
+            </div>
+            <div class="p-3.5 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0]">
+                <span class="text-xs text-[#475569] block">Expires At</span>
+                <strong class="text-[#0F172A]">@(Model.ExpiresAt.HasValue ? Model.ExpiresAt.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm") : "No expiration")</strong>
+            </div>
+        </div>
+
+        <div class="p-4 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0] text-xs text-[#475569]">
+            For security, SmartVenue only stores a cryptographic SHA-256 hash of your QR token. Present the token you received at booking confirmation when scanning at the venue gate.
+        </div>
+
+        @if (isActive)
+        {
+            <form asp-controller="Qr" asp-action="Revoke" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Revoking this ticket will disable gate entry. Continue?');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="w-full py-2.5 bg-white border border-red-200 hover:bg-red-50 text-red-600 text-sm font-semibold rounded-[12px] transition">
+                    Revoke QR Ticket
+                </button>
+            </form>
+        }
+    </div>
+</section>
