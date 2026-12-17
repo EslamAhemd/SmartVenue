@@ -598,6 +598,46 @@ namespace SmartVenue.Business.Services.Payments
             FailureReason = refund.FailureReason
         };
 
+        private async Task QueueLateRefundAsync(PaymentTransaction payment, DateTime now)
+        {
+            // Runs inside the payment transaction, together with the seat release.
+            payment.Status = PaymentStatus.Paid;
+            payment.PaidAt = now;
+            payment.UpdatedAt = now;
+            await _context.Refunds.AddAsync(new Refund
+            {
+                RefundCode = $"REF-{Guid.NewGuid():N}",
+                PaymentTransactionId = payment.Id,
+                BookingId = payment.BookingId,
+                Amount = payment.Amount,
+                Currency = payment.Currency,
+                Status = RefundStatus.Pending,
+                Reason = "Payment arrived after the booking hold expired.",
+                PolicyApplied = "{\"type\":\"LatePayment\",\"refundPercent\":100}",
+                CreatedAt = now
+            });
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task<int> RetryPendingRefundsAsync()
+        {
+            var now = DateTime.UtcNow;
+            var ids = await _context.Refunds.AsNoTracking()
+                .Where(r => (r.Status == RefundStatus.Pending || r.Status == RefundStatus.Failed) &&
+                            r.ExternalReference == null &&
+                            r.CreatedAt > now.AddDays(-3) &&
+                            (r.UpdatedAt == null || r.UpdatedAt < now.AddMinutes(-10)))
+                .Select(r => r.Id)
+                .Take(20)
+                .ToListAsync();
+
+            var sent = 0;
+            foreach (var id in ids)
+                if (await RetryRefundAsync(id))
+                    sent++;
+            return sent;
+        }
+
         public async Task<bool> HandleGatewayWebhookAsync(JsonElement payload, string signature)
         {
             if (!await _paymentGateway.VerifyWebhookAsync(payload, signature))
@@ -629,10 +669,13 @@ namespace SmartVenue.Business.Services.Payments
                 string.IsNullOrWhiteSpace(providerTransactionId))
                 return false;
 
+            // Only finished events are duplicates. One that failed half-way must be processed
+            // again when Paymob retries, otherwise a paid booking is never confirmed.
             var existingEvent = await _context.PaymentWebhookEvents
-                .AsNoTracking()
-                .AnyAsync(e => e.Provider == "Paymob" && e.EventId == eventId);
-            if (existingEvent)
+                .FirstOrDefaultAsync(e => e.Provider == "Paymob" && e.EventId == eventId);
+            if (existingEvent != null &&
+                (existingEvent.Status == WebhookEventStatus.Processed ||
+                 existingEvent.Status == WebhookEventStatus.Ignored))
                 return true;
 
             var payment = await _context.PaymentTransactions
@@ -645,7 +688,7 @@ namespace SmartVenue.Business.Services.Payments
             }
 
             var rawPayload = Encoding.UTF8.GetBytes(payload.GetRawText());
-            var webhookEvent = new PaymentWebhookEvent
+            var webhookEvent = existingEvent ?? new PaymentWebhookEvent
             {
                 Provider = "Paymob",
                 EventId = eventId,
@@ -656,8 +699,11 @@ namespace SmartVenue.Business.Services.Payments
                 ReceivedAt = DateTime.UtcNow,
                 CreatedAt = DateTime.UtcNow
             };
-            await _context.PaymentWebhookEvents.AddAsync(webhookEvent);
-            await _context.SaveChangesAsync();
+            if (existingEvent == null)
+            {
+                await _context.PaymentWebhookEvents.AddAsync(webhookEvent);
+                await _context.SaveChangesAsync();
+            }
 
             if (payment == null)
                 return true;
@@ -726,6 +772,20 @@ namespace SmartVenue.Business.Services.Payments
             webhookEvent.Status = WebhookEventStatus.Processed;
             webhookEvent.ProcessedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
+
+            if (success)
+            {
+                var queued = await _context.Refunds.AsNoTracking()
+                    .Where(r => r.PaymentTransactionId == payment.Id &&
+                                r.Status == RefundStatus.Pending && r.ExternalReference == null)
+                    .Select(r => r.Id)
+                    .ToListAsync();
+                foreach (var refundId in queued)
+                {
+                    try { await RetryRefundAsync(refundId); }
+                    catch (Exception ex) { _logger?.LogWarning(ex, "Refund {RefundId} will be retried.", refundId); }
+                }
+            }
             return true;
         }
 
@@ -945,16 +1005,21 @@ namespace SmartVenue.Business.Services.Payments
                         if (booking.Status != BookingStatus.Pending ||
                             payment.Status != PaymentStatus.Pending)
                         {
-                            if (freed > 0)
+                            var isLateGatewayPayment = gatewayConfirmed &&
+                                payment.Status is PaymentStatus.Pending or PaymentStatus.Failed;
+                            if (isLateGatewayPayment)
+                            {
+                                await QueueLateRefundAsync(payment, now);
+                                confirmed = true;
+                            }
+                            else if (freed > 0)
                             {
                                 await _context.SaveChangesAsync();
-                                await transaction.CommitAsync();
+                            }
+
+                            await transaction.CommitAsync();
+                            if (freed > 0)
                                 occurrenceToProcess = booking.SessionOccurrenceId;
-                            }
-                            else
-                            {
-                                await transaction.CommitAsync();
-                            }
 
                             goto AfterCommit;
                         }
@@ -978,7 +1043,7 @@ namespace SmartVenue.Business.Services.Payments
                                 BookingId = booking.Id,
                                 FromStatus = previousStatus,
                                 ToStatus = BookingStatus.Confirmed,
-                        ChangedByUserId = actorUserId,
+                                ChangedByUserId = actorUserId,
                                 Reason = "Payment confirmed.",
                                 ChangedAt = now,
                                 CreatedAt = now,
@@ -1073,7 +1138,7 @@ namespace SmartVenue.Business.Services.Payments
                         if (booking.Source != BookingSource.WalkIn)
                         {
                             await _qrTicketService.GenerateQrTicketForPaymentAsync(
-                                booking.Id);
+                                booking.Id, gatewayConfirmed);
 
                             notifyCustomerId = payment.CustomerId;
                             notifyBookingId = booking.Id;

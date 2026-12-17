@@ -1,4 +1,6 @@
-﻿
+﻿using SmartVenue.Business.Interfaces;
+using SmartVenue.Business.Interfaces.Venues;
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,9 +15,14 @@ namespace SmartVenue.Web.Controllers.Visits
     {
         private readonly IVisitService _visitService;
 
-        public VisitsController(IVisitService visitService)
+        private readonly IVenueEmployeeService _employees;
+        private readonly ICurrentUserService _currentUser;
+
+        public VisitsController(IVisitService visitService, IVenueEmployeeService employees, ICurrentUserService currentUser)
         {
             _visitService = visitService;
+            _employees = employees;
+            _currentUser = currentUser;
         }
 
         // GET: /Visits/Index?venueId=1
@@ -23,6 +30,10 @@ namespace SmartVenue.Web.Controllers.Visits
         [HttpGet]
         public async Task<IActionResult> Index(int venueId)
         {
+            // The menu link has no venue: use the employee's own venue.
+            if (venueId <= 0 && _currentUser.UserId is int uid)
+                venueId = (await _employees.GetEmployeeVenueIdsAsync(uid)).FirstOrDefault();
+
             if (venueId <= 0)
                 return BadRequest("Invalid venue ID.");
 

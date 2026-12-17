@@ -15,7 +15,7 @@ namespace SmartVenue.Business.Services.Notifications
             NotificationType.WaitingListOffer => "waiting-list-offer",
             NotificationType.PaymentConfirmed => "payment-confirmed",
             NotificationType.SupportReply => "support-reply",
-            NotificationType.RefundSucceeded => "refund-succeeded",
+            NotificationType.RefundProcessed => "refund-processed",
             NotificationType.RefundFailed => "refund-failed",
             NotificationType.PaymentFailed => "payment-failed",
             _ => "general"

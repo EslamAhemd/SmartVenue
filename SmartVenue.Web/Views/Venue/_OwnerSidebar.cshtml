@@ -35,9 +35,21 @@
                 <i data-lucide="calendar-clock" class="w-4 h-4 shrink-0"></i>
                 <span>Sessions &amp; Schedule</span>
             </a>
+            <a asp-controller="Venue" asp-action="Bookings" asp-route-venueId="@Model" class="@TabClass("Bookings")">
+                <i data-lucide="calendar-check" class="w-4 h-4 shrink-0"></i>
+                <span>Bookings</span>
+            </a>
             <a asp-controller="Venue" asp-action="SubscriptionPlans" asp-route-venueId="@Model" class="@TabClass("SubscriptionPlans")">
                 <i data-lucide="ticket" class="w-4 h-4 shrink-0"></i>
                 <span>Subscription Plans</span>
+            </a>
+            <a asp-controller="Visits" asp-action="Index" asp-route-venueId="@Model" class="@TabClass("Visits")">
+                <i data-lucide="scan-line" class="w-4 h-4 shrink-0"></i>
+                <span>Live Visits</span>
+            </a>
+            <a asp-controller="OccupancyAdjustment" asp-action="Create" asp-route-venueId="@Model" class="@TabClass("Occupancy")">
+                <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+                <span>Occupancy</span>
             </a>
             <a asp-controller="VenueEmployee" asp-action="Index" asp-route-venueId="@Model" class="@TabClass("Employees")">
                 <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
@@ -46,6 +58,14 @@
             <a asp-controller="WalkIn" asp-action="Create" asp-route-venueId="@Model" class="@TabClass("WalkIn")">
                 <i data-lucide="user-plus" class="w-4 h-4 shrink-0"></i>
                 <span>Walk-In Registration</span>
+            </a>
+            <a asp-controller="Review" asp-action="VenueReviews" asp-route-id="@Model" class="@TabClass("Reviews")">
+                <i data-lucide="star" class="w-4 h-4 shrink-0"></i>
+                <span>Reviews</span>
+            </a>
+            <a asp-controller="Insights" asp-action="Owner" asp-route-venueId="@Model" class="@TabClass("Analytics")">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+                <span>Analytics</span>
             </a>
             <a asp-controller="Support" asp-action="Inbox" asp-route-venueId="@Model" class="@TabClass("Support")">
                 <i data-lucide="life-buoy" class="w-4 h-4 shrink-0"></i>

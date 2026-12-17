@@ -9,6 +9,7 @@ using SmartVenue.Business.Interfaces;
 using SmartVenue.Business.Interfaces.Venues;
 using SmartVenue.Web.ViewModels.Venue;
 using SmartVenue.Business.Interfaces.Subscriptions;
+using SmartVenue.Business.Interfaces.Booking;
 using SmartVenue.Business.DTOs.Subscriptions;
 
 namespace SmartVenue.Web.Controllers.Venue
@@ -21,19 +22,25 @@ namespace SmartVenue.Web.Controllers.Venue
         private readonly IVenueSessionService _sessionService;
         private readonly ICurrentUserService _currentUser;
         private readonly ISubscriptionService _subscriptionService;
+        private readonly IBookingService _bookingService;
+        private readonly IWebHostEnvironment _environment;
 
         public VenueController(
                  IVenueManagementService venueManagementService,
                  IVenueCatalogService catalogService,
                  IVenueSessionService sessionService,
                  ICurrentUserService currentUser,
-                 ISubscriptionService subscriptionService)
+                 ISubscriptionService subscriptionService,
+                 IBookingService bookingService,
+                 IWebHostEnvironment environment)
         {
             _venueManagementService = venueManagementService;
             _catalogService = catalogService;
             _sessionService = sessionService;
             _currentUser = currentUser;
             _subscriptionService = subscriptionService;
+            _bookingService = bookingService;
+            _environment = environment;
         }
 
         private async Task<(VenueDetailsDto? Venue, List<VenueDto> OwnerVenues, IActionResult? ErrorResult)> ResolveOwnerVenueAsync(int? venueId)
@@ -235,17 +242,52 @@ namespace SmartVenue.Web.Controllers.Venue
         // POST: /Venue/AddImage
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddImage(int venueId, VenueImageDto dto)
+        public async Task<IActionResult> AddImage(int venueId, VenueImageDto dto, IFormFile? imageFile)
         {
             var (venue, _, error) = await ResolveOwnerVenueAsync(venueId);
             if (error != null) return error;
             if (venue == null) return NotFound();
 
-            if (!ModelState.IsValid)
+            string? finalUrl = dto.Url?.Trim();
+
+            if (imageFile != null && imageFile.Length > 0)
             {
-                TempData["ErrorMessage"] = "Invalid image details.";
+                var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
+                var ext = Path.GetExtension(imageFile.FileName).ToLowerInvariant();
+
+                if (!allowedExtensions.Contains(ext))
+                {
+                    TempData["ErrorMessage"] = "Allowed image formats: .jpg, .jpeg, .png, .webp, .gif";
+                    return RedirectToAction(nameof(Profile), new { venueId });
+                }
+
+                const long maxBytes = 5 * 1024 * 1024; // 5 MB
+                if (imageFile.Length > maxBytes)
+                {
+                    TempData["ErrorMessage"] = "Image size must not exceed 5 MB.";
+                    return RedirectToAction(nameof(Profile), new { venueId });
+                }
+
+                var uploadsFolder = Path.Combine(_environment.WebRootPath, "uploads", "venues");
+                Directory.CreateDirectory(uploadsFolder);
+
+                var fileName = $"{Guid.NewGuid():N}{ext}";
+                var filePath = Path.Combine(uploadsFolder, fileName);
+
+                await using var stream = new FileStream(filePath, FileMode.Create);
+                await imageFile.CopyToAsync(stream);
+
+                finalUrl = $"/uploads/venues/{fileName}";
+            }
+
+            if (string.IsNullOrWhiteSpace(finalUrl))
+            {
+                TempData["ErrorMessage"] = "Please upload an image file or enter a valid image URL.";
                 return RedirectToAction(nameof(Profile), new { venueId });
             }
+
+            dto.VenueId = venueId;
+            dto.Url = finalUrl;
 
             await _venueManagementService.AddVenueImageAsync(venueId, dto);
             TempData["SuccessMessage"] = "Image added successfully!";
@@ -408,6 +450,20 @@ namespace SmartVenue.Web.Controllers.Venue
             ViewBag.Occurrences = occurrences;
 
             return View(sessions);
+        }
+
+        // GET: /Venue/Bookings
+        [HttpGet]
+        public async Task<IActionResult> Bookings(int? venueId)
+        {
+            var (venue, ownerVenues, error) = await ResolveOwnerVenueAsync(venueId);
+            if (error != null) return error;
+            if (venue == null) return RedirectToAction(nameof(Index));
+
+            ViewBag.Venue = venue;
+            ViewBag.VenueId = venue.Id;
+            ViewBag.OwnerVenues = ownerVenues;
+            return View(await _bookingService.GetVenueBookingsAsync(venue.Id));
         }
 
         // GET: /Venue/OperatingHours

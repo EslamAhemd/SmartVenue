@@ -3,6 +3,17 @@
 <html lang="en" dir="ltr">
 <head>
     <meta charset="utf-8" />
+    <script>
+        // Applied before first paint so there is no light/English flash.
+        (function () {
+            try {
+                var lang = localStorage.getItem('sv-lang') || 'en';
+                document.documentElement.lang = lang;
+                document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+                if (localStorage.getItem('sv-theme') === 'dark') document.documentElement.classList.add('dark');
+            } catch (e) { }
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - SmartVenue</title>
     <!-- Tailwind CSS CDN -->
@@ -46,6 +57,29 @@
             background-color: #F6F7FB;
             color: #0F172A;
         }
+        html[lang="ar"] body { font-family: 'Cairo', 'Inter', sans-serif; }
+
+        /* Dark mode (from the approved design) */
+        html.dark body { background-color: #090D16 !important; color: #F8FAFC !important; }
+        html.dark .bg-white { background-color: #111827 !important; }
+        html.dark .bg-white\/95 { background-color: rgba(17, 24, 39, 0.95) !important; }
+        html.dark .bg-\[\#F6F7FB\] { background-color: #090D16 !important; }
+        html.dark .hover\:bg-\[\#F6F7FB\]:hover,
+        html.dark .hover\:bg-\[\#F6F7FB\]\/60:hover { background-color: #1E293B !important; }
+        html.dark .border-\[\#E2E8F0\],
+        html.dark .divide-\[\#E2E8F0\] > :not([hidden]) ~ :not([hidden]),
+        html.dark .border-\[\#CBD5E1\] { border-color: #1F2937 !important; }
+        html.dark .text-\[\#0F172A\] { color: #F8FAFC !important; }
+        html.dark .text-\[\#475569\], html.dark .text-\[\#64748B\] { color: #94A3B8 !important; }
+        html.dark .bg-\[\#E8EAFB\] { background-color: rgba(51, 65, 196, 0.22) !important; }
+        html.dark .bg-\[\#D5F5EF\] { background-color: rgba(15, 118, 110, 0.25) !important; }
+        html.dark input, html.dark select, html.dark textarea { background-color: #0F172A !important; color: #F8FAFC !important; border-color: #334155 !important; }
+        .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 6px; }
+        html.dark ::-webkit-scrollbar-thumb { background: #334155; }
         .fade-in { animation: fadeIn 0.25s ease-out; }
         @@keyframes fadeIn {
             from { opacity: 0; transform: translateY(6px); }
@@ -100,34 +134,35 @@
                     <div class="w-8 h-8 rounded-[8px] bg-[#3341C4] flex items-center justify-center text-white font-bold text-base">S</div>
                     <span class="font-bold text-xl tracking-tight text-[#0F172A]">SmartVenue</span>
                 </a>
-                <nav class="hidden md:flex items-center gap-1 text-[12.5px] whitespace-nowrap">
-                    <a asp-controller="Home" asp-action="Index" class="@NavLinkClass(isHomeActive)">Home</a>
-                    <a asp-controller="VenueDiscovery" asp-action="Explore" class="@NavLinkClass(isExploreActive)">Explore Venues</a>
+
+                <nav aria-label="Primary Navigation" class="hidden md:flex items-center gap-1 text-[12.5px] whitespace-nowrap">
+                    <a asp-controller="Home" asp-action="Index" class="@NavLinkClass(isHomeActive) shrink-0">Home</a>
+                    <a asp-controller="VenueDiscovery" asp-action="Explore" class="@NavLinkClass(isExploreActive) shrink-0">Explore Venues</a>
 
                     @if (User.IsInRole(AppRoles.Customer))
                     {
-                        <a asp-controller="Booking" asp-action="MyBookings" class="@NavLinkClass(isBookingsActive)">My Bookings</a>
-                        <a asp-controller="Subscription" asp-action="MySubscriptions" class="@NavLinkClass(isSubscriptionsActive)">Subscriptions</a>
-                        <a asp-controller="WaitingList" asp-action="Index" class="@NavLinkClass(isWaitlistActive)">Waitlist</a>
-                        <a asp-controller="VenueJoinRequest" asp-action="Create" class="@NavLinkClass(isAddVenueActive)">Add My Venue</a>
-                        <a asp-controller="VenueJoinRequest" asp-action="My" class="@NavLinkClass(isMyRequestsActive)">My Requests</a>
+                        <a asp-controller="Booking" asp-action="MyBookings" class="@NavLinkClass(isBookingsActive) shrink-0">My Bookings</a>
                     }
 
                     @if (User.IsInRole(AppRoles.VenueOwner))
                     {
-                        <a asp-controller="Venue" asp-action="Index" class="@NavLinkClass(isOwnerPortalActive)">
+                        <a asp-controller="Venue" asp-action="Index" class="@NavLinkClass(isOwnerPortalActive) shrink-0">
                             <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
                             <span>Owner Portal</span>
+                        </a>
+                        <a asp-controller="Insights" asp-action="Owner" class="@NavLinkClass(IsRouteActive("Insights")) shrink-0">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+                            <span>Insights</span>
                         </a>
                     }
 
                     @if (User.IsInRole(AppRoles.VenueEmployee))
                     {
-                        <a asp-controller="Visits" asp-action="Index" asp-route-venueId="1" class="@NavLinkClass(isGateActive, useTeal: true)">
+                        <a asp-controller="Visits" asp-action="Index" class="@NavLinkClass(isGateActive, useTeal: true) shrink-0">
                             <i data-lucide="qr-code" class="w-4 h-4 shrink-0"></i>
                             <span>Gate Check-In</span>
                         </a>
-                        <a asp-controller="WalkIn" asp-action="Create" asp-route-venueId="1" class="@NavLinkClass(isWalkInActive, useTeal: true)">
+                        <a asp-controller="WalkIn" asp-action="Create" class="@NavLinkClass(isWalkInActive, useTeal: true) shrink-0">
                             <i data-lucide="user-plus" class="w-4 h-4 shrink-0"></i>
                             <span>Walk-In</span>
                         </a>
@@ -135,7 +170,7 @@
 
                     @if (isStaffOrAdmin)
                     {
-                        <a asp-controller="Payment" asp-action="PendingCash" class="@NavLinkClass(isPendingCashActive, useTeal: true)">
+                        <a asp-controller="Payment" asp-action="PendingCash" class="@NavLinkClass(isPendingCashActive, useTeal: true) shrink-0">
                             <i data-lucide="banknote" class="w-4 h-4 shrink-0"></i>
                             <span>Pending Cash</span>
                         </a>
@@ -143,9 +178,13 @@
 
                     @if (User.IsInRole(AppRoles.PlatformAdmin))
                     {
-                        <a asp-controller="VenueJoinRequest" asp-action="Index" class="@NavLinkClass(isAdminRequestsActive)">
+                        <a asp-controller="VenueJoinRequest" asp-action="Index" class="@NavLinkClass(isAdminRequestsActive) shrink-0">
                             <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
                             <span>Admin Requests</span>
+                        </a>
+                        <a asp-controller="Insights" asp-action="Platform" class="@NavLinkClass(IsRouteActive("Insights")) shrink-0">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+                            <span>Insights</span>
                         </a>
                     }
 
@@ -153,51 +192,90 @@
                     {
                         @if (isStaffOrAdmin)
                         {
-                            <a asp-controller="Support" asp-action="Inbox" class="@NavLinkClass(isSupportActive)">
+                            <a asp-controller="Support" asp-action="Inbox" class="@NavLinkClass(isSupportActive) shrink-0">
                                 <i data-lucide="life-buoy" class="w-4 h-4 shrink-0"></i>
                                 <span>Support Inbox</span>
                             </a>
                         }
                         else
                         {
-                            <a asp-controller="Support" asp-action="Index" class="@NavLinkClass(isSupportActive)">
+                            <a asp-controller="Support" asp-action="Index" class="@NavLinkClass(isSupportActive) shrink-0">
                                 <i data-lucide="life-buoy" class="w-4 h-4 shrink-0"></i>
                                 <span>Support</span>
                             </a>
                         }
+                    }
 
-                        <a asp-controller="Notification" asp-action="Index" class="@NavLinkClass(isNotificationsActive)">
-                            <i data-lucide="bell" class="w-4 h-4 shrink-0"></i>
-                            <span>Notifications</span>
-                        </a>
+                    @if (User.IsInRole(AppRoles.Customer))
+                    {
+                        var isMoreCustomerActive = isSubscriptionsActive || isWaitlistActive || isAddVenueActive || isMyRequestsActive;
+                        <div class="relative shrink-0" data-nav-dropdown>
+                            <button type="button" onclick="svToggleNavDropdown(this)"
+                                    class="@NavLinkClass(isMoreCustomerActive) shrink-0">
+                                <span>More</span>
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 shrink-0"></i>
+                            </button>
+                            <div class="sv-dropdown-menu hidden absolute start-0 mt-2 w-52 bg-white border border-[#E2E8F0] rounded-[12px] shadow-lg py-1.5 z-50">
+                                <a asp-controller="Subscription" asp-action="MySubscriptions"
+                                   class="block px-3.5 py-2 text-[13px] transition @(isSubscriptionsActive ? "bg-[#E8EAFB] text-[#3341C4] font-semibold" : "text-[#0F172A] hover:bg-[#F6F7FB]")">
+                                    Subscriptions
+                                </a>
+                                <a asp-controller="WaitingList" asp-action="Index"
+                                   class="block px-3.5 py-2 text-[13px] transition @(isWaitlistActive ? "bg-[#E8EAFB] text-[#3341C4] font-semibold" : "text-[#0F172A] hover:bg-[#F6F7FB]")">
+                                    Waitlist
+                                </a>
+                                <a asp-controller="VenueJoinRequest" asp-action="Create"
+                                   class="block px-3.5 py-2 text-[13px] transition @(isAddVenueActive ? "bg-[#E8EAFB] text-[#3341C4] font-semibold" : "text-[#0F172A] hover:bg-[#F6F7FB]")">
+                                    Add My Venue
+                                </a>
+                                <a asp-controller="VenueJoinRequest" asp-action="My"
+                                   class="block px-3.5 py-2 text-[13px] transition @(isMyRequestsActive ? "bg-[#E8EAFB] text-[#3341C4] font-semibold" : "text-[#0F172A] hover:bg-[#F6F7FB]")">
+                                    My Requests
+                                </a>
+                            </div>
+                        </div>
                     }
                 </nav>
             </div>
 
-            <div class="flex items-center gap-2.5 shrink-0">
+            <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <a asp-controller="Account" asp-action="Profile" class="flex items-center gap-2 px-3 py-1.5 text-sm font-semibold text-[#0F172A] bg-[#F6F7FB] hover:bg-[#E8EAFB] rounded-[12px] border border-[#E2E8F0] transition">
-                        <span class="w-6 h-6 rounded-full bg-[#3341C4] text-white text-xs flex items-center justify-center font-bold">
+                    <a asp-controller="Notification" asp-action="Index" title="Notifications" aria-label="Notifications"
+                       class="shrink-0 w-9 h-9 rounded-[10px] border border-[#E2E8F0] flex items-center justify-center transition @(isNotificationsActive ? "bg-[#E8EAFB] text-[#3341C4]" : "bg-[#F6F7FB] hover:bg-[#E8EAFB] text-[#0F172A]")">
+                        <i data-lucide="bell" class="w-4 h-4"></i>
+                    </a>
+                }
+                <button type="button" onclick="svToggleLang()" title="Language" aria-label="Language" class="shrink-0 px-2.5 py-1.5 rounded-[10px] text-xs font-semibold bg-[#F6F7FB] hover:bg-[#E8EAFB] text-[#0F172A] border border-[#E2E8F0] transition flex items-center gap-1.5">
+                    <i data-lucide="globe" class="w-3.5 h-3.5"></i><span id="lang-toggle-label" class="hidden 2xl:inline">عربي</span>
+                </button>
+                <button type="button" onclick="svToggleTheme()" title="Theme" aria-label="Theme" class="shrink-0 px-2.5 py-1.5 rounded-[10px] text-xs font-semibold bg-[#F6F7FB] hover:bg-[#E8EAFB] text-[#0F172A] border border-[#E2E8F0] transition flex items-center gap-1.5">
+                    <i data-lucide="moon" id="theme-toggle-icon" class="w-3.5 h-3.5"></i><span id="theme-toggle-label" class="hidden 2xl:inline">Dark</span>
+                </button>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a asp-controller="Account" asp-action="Profile" class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-sm font-semibold text-[#0F172A] bg-[#F6F7FB] hover:bg-[#E8EAFB] rounded-[12px] border border-[#E2E8F0] transition">
+                        <span class="w-6 h-6 rounded-full bg-[#3341C4] text-white text-xs flex items-center justify-center font-bold shrink-0">
                             @(User.Identity.Name?.Substring(0, 1).ToUpperInvariant() ?? "U")
                         </span>
-                        <span class="hidden sm:inline max-w-[140px] truncate">@User.Identity.Name</span>
+                        <span class="hidden xl:inline max-w-[140px] truncate">@User.Identity.Name</span>
                     </a>
-                    <form asp-controller="Auth" asp-action="Logout" method="post" class="inline">
+                    <form asp-controller="Auth" asp-action="Logout" method="post" class="inline shrink-0">
                         @Html.AntiForgeryToken()
-                        <button type="submit" class="px-3 py-1.5 text-sm font-semibold text-[#991B1B] hover:bg-[#FEE2E2]/60 rounded-[12px] transition">
+                        <button type="submit" class="px-3 py-1.5 text-sm font-semibold text-[#991B1B] hover:bg-[#FEE2E2]/60 rounded-[12px] transition whitespace-nowrap">
                             Logout
                         </button>
                     </form>
                 }
                 else
                 {
-                    <a asp-controller="Auth" asp-action="Login" class="px-4 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F6F7FB] rounded-[12px] transition">Login</a>
-                    <a asp-controller="Auth" asp-action="Register" class="px-4 py-2 text-sm font-semibold bg-[#3341C4] hover:bg-[#232F9A] text-white rounded-[12px] transition shadow-xs">Register</a>
+                    <a asp-controller="Auth" asp-action="Login" class="shrink-0 px-4 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F6F7FB] rounded-[12px] transition">Login</a>
+                    <a asp-controller="Auth" asp-action="Register" class="shrink-0 px-4 py-2 text-sm font-semibold bg-[#3341C4] hover:bg-[#232F9A] text-white rounded-[12px] transition shadow-xs">Register</a>
                 }
             </div>
         </div>
     </header>
+
 
     <!-- Global Toast/Alert Messages -->
     @{
@@ -241,11 +319,30 @@
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/js/site-ui.js" asp-append-version="true"></script>
     <script>
         if (window.lucide) {
             lucide.createIcons();
         }
     </script>
     @await RenderSectionAsync("Scripts", required: false)
+    <script>
+            function svToggleNavDropdown(btn) {
+                const container = btn.closest('[data-nav-dropdown]');
+                const menu = container?.querySelector('.sv-dropdown-menu');
+                if (!menu) return;
+
+                document.querySelectorAll('.sv-dropdown-menu').forEach(other => {
+                    if (other !== menu) other.classList.add('hidden');
+                });
+                menu.classList.toggle('hidden');
+            }
+
+            document.addEventListener('click', function (e) {
+                if (!e.target.closest('[data-nav-dropdown]')) {
+                    document.querySelectorAll('.sv-dropdown-menu').forEach(menu => menu.classList.add('hidden'));
+                }
+            });
+    </script>
 </body>
 </html>

@@ -59,6 +59,29 @@ namespace SmartVenue.Business.Services.Administration
             _currentUser = currentUser;
         }
 
+        public async Task<IReadOnlyList<ChartSeriesDto>> GetPlatformSeriesAsync(int months = 6, CancellationToken ct = default)
+        {
+            months = Math.Clamp(months, 1, 24);
+            var firstMonth = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1).AddMonths(-(months - 1));
+
+            var users = await _users.Users.AsNoTracking().Where(u => u.CreatedAt >= firstMonth).Select(u => u.CreatedAt).ToListAsync(ct);
+            var venues = await _db.Venues.AsNoTracking().Where(v => v.CreatedAt >= firstMonth).Select(v => v.CreatedAt).ToListAsync(ct);
+            var paid = await _db.PaymentTransactions.AsNoTracking()
+                .Where(p => p.Status == PaymentStatus.Paid && p.PaidAt >= firstMonth)
+                .Select(p => new { p.PaidAt, p.Amount }).ToListAsync(ct);
+
+            var starts = Enumerable.Range(0, months).Select(i => firstMonth.AddMonths(i)).ToList();
+            var labels = starts.Select(d => d.ToString("MMM yyyy", CultureInfo.InvariantCulture)).ToList();
+            bool Same(DateTime? d, DateTime m) => d.HasValue && d.Value.Year == m.Year && d.Value.Month == m.Month;
+
+            return new List<ChartSeriesDto>
+            {
+                new() { Name = "New users", Labels = labels, Values = starts.Select(m => (decimal)users.Count(d => Same(d, m))).ToList() },
+                new() { Name = "New venues", Labels = labels, Values = starts.Select(m => (decimal)venues.Count(d => Same(d, m))).ToList() },
+                new() { Name = "Paid revenue", Labels = labels, Values = starts.Select(m => paid.Where(p => Same(p.PaidAt, m)).Sum(p => p.Amount)).ToList() }
+            };
+        }
+
         // ------------------------------------------------------------------ statistics
 
         public async Task<PlatformStatisticsDto> GetPlatformStatisticsAsync(CancellationToken ct = default)

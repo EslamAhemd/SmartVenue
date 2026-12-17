@@ -23,6 +23,7 @@ namespace SmartVenue.Business.Interfaces.Payments
             string policyApplied);
         Task<List<RefundDto>> GetRefundsAsync(int? paymentTransactionId = null);
         Task<bool> RetryRefundAsync(int refundId);
+        Task<int> RetryPendingRefundsAsync();
 
         Task<PaymentDto?> GetPaymentByIdAsync(
             int paymentId);

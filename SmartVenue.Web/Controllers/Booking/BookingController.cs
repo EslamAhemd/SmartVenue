@@ -76,6 +76,7 @@ namespace SmartVenue.Web.Controllers.Booking
         }
 
         [HttpPost("Confirm")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Confirm(CreateBookingViewModel model)
         {
             var user = await _userManager.GetUserAsync(User);
@@ -226,6 +227,7 @@ namespace SmartVenue.Web.Controllers.Booking
         }
 
         [HttpPost("Cancel/{id}")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Cancel(int id)
         {
             var user = await _userManager.GetUserAsync(User);

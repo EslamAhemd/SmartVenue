@@ -425,3 +425,27 @@
         </div>
     </div>
 </section>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@10.0.0/dist/browser/signalr.min.js"></script>
+    <script>
+        (() => {
+            const id = @v.Id;
+            if (!window.signalR) return;
+            const hub = new signalR.HubConnectionBuilder().withUrl("/hubs/occupancy").withAutomaticReconnect().build();
+            hub.on("PublicOccupancyUpdated", d => {
+                const exact = d.currentOccupancy !== null;
+                document.querySelectorAll(`[id="venue-occupancy-badge-${id}"]`)
+                    .forEach(e => e.textContent = d.status);
+                const count = document.getElementById(`venue-occupancy-count-${id}`);
+                if (count && exact) count.textContent = `${d.currentOccupancy} / ${d.totalCapacity}`;
+                const bar = document.getElementById(`venue-occupancy-bar-${id}`);
+                if (bar && exact && d.totalCapacity > 0)
+                    bar.style.width = Math.min(100, d.currentOccupancy * 100 / d.totalCapacity) + "%";
+            });
+            const join = () => hub.invoke("JoinPublicGroup", id);
+            hub.onreconnected(join);
+            hub.start().then(join).catch(console.error);
+        })();
+    </script>
+}

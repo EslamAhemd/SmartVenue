@@ -16,8 +16,6 @@ namespace SmartVenue.Business.Services.Venues
 {
     public class VenueDiscoveryService : IVenueDiscoveryService
     {
-        private const string DefaultVenueImageUrl =
-            "https://images.unsplash.com/photo-1571902943202-507ec2618e8f?auto=format&fit=crop&w=900&q=80";
 
         private readonly IAppDbContext _context;
         private readonly IOccupancyService _occupancy;
@@ -204,7 +202,7 @@ namespace SmartVenue.Business.Services.Venues
 
             var primaryImg = venue.Images.FirstOrDefault(i => i.IsPrimary)?.Url
                 ?? venue.Images.FirstOrDefault()?.Url
-                ?? DefaultVenueImageUrl;
+                ?? GetDefaultImageByType(venue.VenueType, venue.Id);
 
             return new VenueDetailsDto
             {
@@ -379,6 +377,19 @@ namespace SmartVenue.Business.Services.Venues
 
             return false;
         }
+        private static string GetDefaultImageByType(VenueType venueType, int venueId)
+        {
+            var isEven = venueId % 2 == 0;
+            return venueType switch
+            {
+                VenueType.SwimmingPool => isEven ? "/images/venues/swimming-pool.jpg" : "/images/venues/swimming-pool2.jpg",
+                VenueType.Gym => isEven ? "/images/venues/gym.jpg" : "/images/venues/gym2.jpg",
+                VenueType.Cinema => isEven ? "/images/venues/cinema.jpg" : "/images/venues/cinema2.jpg",
+                VenueType.GamingCenter => "/images/venues/cafe.jpg",
+                VenueType.SportsClub => isEven ? "/images/venues/gym2.jpg" : "/images/venues/swimming-pool2.jpg",
+                _ => "/images/venues/cafe.jpg"
+            };
+        }
 
         private VenueListItemDto MapListItem(
             Venue v,
@@ -408,7 +419,7 @@ namespace SmartVenue.Business.Services.Venues
                 TotalCapacity = v.TotalCapacity,
                 PrimaryImageUrl = v.Images.FirstOrDefault(i => i.IsPrimary)?.Url
                     ?? v.Images.FirstOrDefault()?.Url
-                    ?? DefaultVenueImageUrl,
+                    ?? GetDefaultImageByType(v.VenueType, v.Id),
                 MinPrice = v.Offerings.Where(o => o.IsActive).Select(o => o.BasePrice).DefaultIfEmpty(0m).Min(),
                 InsideNow = visibleInsideNow,
                 CurrentOccupancy = visibleInsideNow,
@@ -425,6 +436,7 @@ namespace SmartVenue.Business.Services.Venues
                 PrimaryExternalBookingUrl = verifiedLink?.Url,
                 PrimaryExternalBookingLabel = verifiedLink?.Label
             };
+
         }
     }
 }

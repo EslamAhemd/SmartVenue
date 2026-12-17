@@ -21,7 +21,6 @@ using SmartVenue.Business.Interfaces.Visits;
 using SmartVenue.Business.Interfaces.WaitingList;
 using SmartVenue.Business.Services.Administration;
 using SmartVenue.Business.Services.Booking;
-using SmartVenue.Business.Interfaces.Subscriptions;
 using SmartVenue.Business.Interfaces.Occupancy;
 
 
@@ -34,8 +33,6 @@ using SmartVenue.Business.Services.QrTickets;
 using SmartVenue.Business.Common;
 using SmartVenue.Business.Services.Venues;
 using SmartVenue.Business.Services.Visits;
-using SmartVenue.Business.Services.Subscriptions;
-using SmartVenue.Business.Services.Occupancy;
 
 using SmartVenue.Business.Services.WaitingList;
 using SmartVenue.DataAccess.Context;
@@ -100,19 +97,12 @@ namespace SmartVenue.Web
             builder.Services.AddVenueServices();
             builder.Services.AddScoped<IPlatformDashboardService, PlatformDashboardService>();
             builder.Services.AddScoped<IVenueEmployeeService, VenueEmployeeService>();
-            builder.Services.AddScoped<IVenueEmployeeService, VenueEmployeeService>();
-
-            builder.Services.AddScoped<IWalkInService, WalkInService>();
-
             builder.Services.AddScoped<IWalkInService, WalkInService>();
 
             // Modules that call each other (Booking <-> WaitingList, Venues <-> Booking/Payments/Access)
             // inject Lazy<IService>; this registration resolves it from the container on first use.
             builder.Services.AddTransient(typeof(Lazy<>), typeof(LazyServiceResolver<>));
 
-            builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
-
-            builder.Services.AddScoped<IOccupancyService, OccupancyService>();
             builder.Services.AddScoped<IOccupancyNotifier, OccupancyNotifier>();
 
             // ---- Administration (V2 / Member 5) ----
@@ -155,9 +145,6 @@ namespace SmartVenue.Web
             builder.Services.AddHostedService<EmailDispatchWorker>();
             builder.Services.AddHostedService<MaintenanceWorker>();
 
-            // ---- Occupancy Adjustments ----
-            builder.Services.AddScoped<IOccupancyAdjustmentService, OccupancyAdjustmentService>();
-
             builder.Services.AddAuthorization(options =>
             {
                 options.AddPolicy(Policies.Admin, p => p.RequireRole(AppRoles.PlatformAdmin));
@@ -170,6 +157,7 @@ namespace SmartVenue.Web
             builder.Services.AddControllersWithViews();
 
             builder.Services.AddSignalR();
+            builder.Services.AddSmartVenueHardening();
 
             var app = builder.Build();
 
@@ -182,17 +170,30 @@ namespace SmartVenue.Web
             app.UseHttpsRedirection();
             app.UseRouting();
 
+            app.UseSecurityHeaders();
             app.UseAuthentication();
+            app.UseRateLimiter();
             app.UseAuthorization();
 
             app.MapStaticAssets();
 
+            app.MapHealthChecks("/health");
             app.MapHub<OccupancyHub>("/hubs/occupancy");
 
             app.MapControllerRoute(
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}")
                 .WithStaticAssets();
+
+            // Migrations: automatic only when asked (docker-compose / local dev).
+            // In production run them as a separate step: see README.md.
+            if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+            {
+                using var migrationScope = app.Services.CreateScope();
+                var context = migrationScope.ServiceProvider
+                    .GetRequiredService<SmartVenue.DataAccess.Context.SmartVenueDbContext>();
+                await context.Database.MigrateAsync();
+            }
 
             // ---- Development Seed ----
             if (app.Environment.IsDevelopment())

@@ -9,6 +9,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="Views\CustomerSubscription\**" />
+    <Content Remove="Views\CustomerSubscription\**" />
+    <EmbeddedResource Remove="Views\CustomerSubscription\**" />
+    <None Remove="Views\CustomerSubscription\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -24,7 +31,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Views\CustomerSubscription\" />
+    <Folder Include="wwwroot\uploads\venues\" />
   </ItemGroup>
 
 </Project>

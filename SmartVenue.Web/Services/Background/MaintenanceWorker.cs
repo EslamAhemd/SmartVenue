@@ -1,4 +1,6 @@
-﻿using SmartVenue.Business.Interfaces.WaitingList;
+﻿using SmartVenue.Business.Interfaces.Booking;
+using SmartVenue.Business.Interfaces.Payments;
+using SmartVenue.Business.Interfaces.WaitingList;
 
 namespace SmartVenue.Web.Services.Background
 {
@@ -32,13 +34,15 @@ namespace SmartVenue.Web.Services.Background
                     await RunStepAsync("ExpireWaitingListOffers",
                         () => waitingList.ExpireAllStaleOffersAsync(), stoppingToken);
 
-                    // TODO(Member 2): enable these when they are merged into Final_Project.
-                    // var bookings = services.GetRequiredService<IBookingService>();
-                    // await RunStepAsync("ExpireStaleBookings",
-                    //     () => bookings.ExpireStaleBookingsAsync(), stoppingToken);
-                    // await RunStepAsync("MarkNoShows",
-                    //     () => bookings.MarkNoShowsAsync(), stoppingToken);
-                    // Failed refunds: RetryRefundAsync (to be agreed with Member 2).
+
+                    var bookings = services.GetRequiredService<IBookingService>();
+                    await RunStepAsync("ExpireStaleBookings",
+                        () => bookings.ExpireStaleBookingsAsync(), stoppingToken);
+                    await RunStepAsync("MarkNoShows",
+                        () => bookings.MarkNoShowsAsync(), stoppingToken);
+                    var payments = services.GetRequiredService<IPaymentService>();
+                    await RunStepAsync("RetryRefunds",
+                        () => payments.RetryPendingRefundsAsync(), stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {

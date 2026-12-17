@@ -198,14 +198,21 @@
             <h3 class="text-base font-bold text-[#0F172A]">Venue Photos</h3>
             <p class="text-xs text-[#475569]">Add high quality images of your venue to attract visitors.</p>
 
-            <form asp-controller="Venue" asp-action="AddImage" method="post" class="flex flex-wrap gap-3 items-center">
+            <form asp-controller="Venue" asp-action="AddImage" method="post" enctype="multipart/form-data" class="flex flex-wrap gap-3 items-center">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="venueId" value="@Model.VenueId" />
-                <input type="url" name="Url" required placeholder="Paste image URL (https://...)" class="flex-1 min-w-[200px] px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" />
+
+                <input type="file" name="imageFile" accept=".jpg,.jpeg,.png,.webp,.gif,image/*"
+                       class="flex-1 min-w-[220px] px-3 py-2 border border-[#E2E8F0] rounded-[12px] text-xs bg-white file:me-3 file:py-1.5 file:px-3 file:rounded-[8px] file:border-0 file:text-xs file:font-semibold file:bg-[#E8EAFB] file:text-[#3341C4] hover:file:bg-[#dce0f9]" />
+
+                <input type="url" name="Url" placeholder="Or paste image URL (https://...)"
+                       class="flex-1 min-w-[200px] px-3.5 py-2.5 border border-[#E2E8F0] rounded-[12px] text-sm outline-none focus:border-[#3341C4]" />
+
                 <label class="flex items-center gap-1.5 text-xs font-medium text-[#475569] cursor-pointer">
                     <input type="checkbox" name="IsPrimary" value="true" class="rounded text-[#3341C4]" />
                     <span>Primary Photo</span>
                 </label>
+
                 <button type="submit" class="px-5 py-2.5 bg-[#0F766E] hover:opacity-90 text-white font-semibold text-sm rounded-[12px] transition flex items-center gap-1.5">
                     <i data-lucide="upload" class="w-4 h-4"></i>
                     <span>Add Photo</span>

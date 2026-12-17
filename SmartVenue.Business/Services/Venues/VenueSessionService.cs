@@ -1,3 +1,4 @@
+using SmartVenue.Business.Common;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -316,7 +317,7 @@ namespace SmartVenue.Business.Services.Venues
 
         public async Task<List<SessionOccurrenceDto>> GetUpcomingOccurrencesAsync(int venueId, int daysAhead = 7)
         {
-            var now = DateTime.UtcNow;
+            var now = VenueClock.Now;
             var horizon = now.Date.AddDays(Math.Max(1, daysAhead) + 1);
 
             return await _context.SessionOccurrences

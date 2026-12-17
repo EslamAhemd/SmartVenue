@@ -1,4 +1,5 @@
-﻿using SmartVenue.Business.Constants;
+﻿using SmartVenue.Business.Common;
+using SmartVenue.Business.Constants;
 using SmartVenue.Business.DTOs.Administration;
 using SmartVenue.Business.DTOs.Booking;
 using SmartVenue.Business.DTOs.Payments;
@@ -66,7 +67,7 @@ namespace SmartVenue.Business.Services.Visits
             if (occurrence == null || occurrence.VenueId != dto.VenueId)
                 throw new InvalidOperationException("Session occurrence not found.");
 
-            var now = DateTime.UtcNow;
+            var now = VenueClock.Now;
 
             if (now < occurrence.StartAt || now >= occurrence.EndAt)
                 throw new InvalidOperationException(

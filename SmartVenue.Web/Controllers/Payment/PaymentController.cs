@@ -59,6 +59,7 @@ namespace SmartVenue.Web.Controllers.Payment
         }
 
         [HttpPost("Create")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CreatePaymentDto dto)
         {
             var user = await _userManager.GetUserAsync(User);
@@ -98,6 +99,7 @@ namespace SmartVenue.Web.Controllers.Payment
         }
 
         [HttpPost("Confirm/{id:int}")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Confirm(int id)
         {
             try
@@ -152,6 +154,7 @@ namespace SmartVenue.Web.Controllers.Payment
         // =====================================================
 
         [HttpPost("ConfirmCash/{id:int}")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> ConfirmCash(int id)
         {
             try

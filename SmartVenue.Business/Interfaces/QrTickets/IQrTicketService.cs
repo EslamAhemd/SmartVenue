@@ -10,7 +10,7 @@ namespace SmartVenue.Business.Interfaces.QrTickets
         Task<QrTicketDto> GenerateQrTicketAsync(
             GenerateQrTicketDto dto);
 
-        Task<QrTicketDto> GenerateQrTicketForPaymentAsync(int bookingId);
+        Task<QrTicketDto> GenerateQrTicketForPaymentAsync(int bookingId, bool gatewayConfirmed = false);
 
         Task<bool> ValidateQrTicketAsync(
             ValidateQrTicketDto dto);

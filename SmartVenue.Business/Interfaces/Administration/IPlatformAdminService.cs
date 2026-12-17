@@ -12,6 +12,8 @@ namespace SmartVenue.Business.Interfaces.Administration
     {
         // ---- Ready in this drop ----
         Task<PlatformStatisticsDto> GetPlatformStatisticsAsync(CancellationToken ct = default);
+        /// <summary>Monthly new users, new venues and paid revenue for the last N months.</summary>
+        Task<IReadOnlyList<ChartSeriesDto>> GetPlatformSeriesAsync(int months = 6, CancellationToken ct = default);
         Task<PagedResultDto<PlatformVenueListItemDto>> GetAllPlatformVenuesAsync(PlatformVenueFilterDto filter, CancellationToken ct = default);
         Task<PagedResultDto<UserDto>> GetAllPlatformUsersAsync(UserListFilterDto filter, CancellationToken ct = default);
         Task<IReadOnlyList<PlatformSettingDto>> GetPlatformSettingsAsync(CancellationToken ct = default);

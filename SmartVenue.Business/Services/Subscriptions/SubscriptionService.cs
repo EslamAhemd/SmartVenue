@@ -478,8 +478,8 @@ namespace SmartVenue.Business.Services.Subscriptions
                 if (!subscription.RemainingUses.HasValue ||
                     subscription.RemainingUses.Value <= 0)
                 {
-                subscription.Status = SubscriptionStatus.Exhausted;
-                await _context.SaveChangesAsync();
+                    subscription.Status = SubscriptionStatus.Exhausted;
+                    await _context.SaveChangesAsync();
                     return false;
                 }
 
@@ -497,7 +497,7 @@ namespace SmartVenue.Business.Services.Subscriptions
                 }
                 catch (DbUpdateConcurrencyException)
                 {
-                _context.ChangeTracker.Clear();
+                    _context.ChangeTracker.Clear();
                     return false;
                 }
             }
@@ -552,7 +552,7 @@ namespace SmartVenue.Business.Services.Subscriptions
                                 amount,
                                 "Unused subscription cancelled by customer.",
                                 JsonSerializer.Serialize(new
-            {
+                                {
                                     policy.RefundPolicyType,
                                     policy.FullRefundCutoffMinutes,
                                     policy.PartialRefundPercent,
@@ -563,7 +563,7 @@ namespace SmartVenue.Business.Services.Subscriptions
                             refundIdToProcess = refund.Id;
                         }
                     }
-            }
+                }
 
                 subscription.Status = SubscriptionStatus.Cancelled;
                 subscription.CancelledAt = DateTime.UtcNow;
@@ -583,17 +583,12 @@ namespace SmartVenue.Business.Services.Subscriptions
                     await _paymentService.Value.RetryRefundAsync(refundIdToProcess.Value);
                 }
                 catch (Exception ex)
-            {
+                {
                     _logger?.LogError(ex, "Refund processing failed after subscription {SubscriptionId} was cancelled.", subscriptionId);
                 }
             }
 
-                    return true;
-        }
-
-                default:
-                    return false;
-            }
+            return true;
         }
     }
 }

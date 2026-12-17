@@ -28,5 +28,7 @@ namespace SmartVenue.Business.Interfaces.Visits
 
         /// <summary>Manual adjustment: closes an open Visit with a mandatory reason (OccupancyAdjustment + AuditLog).</summary>
         Task AdjustOccupancyAsync(AdjustOccupancyDto dto);
+
+        Task<IReadOnlyList<PeakHourDto>> GetPeakHoursAsync(int venueId, DateTime from, DateTime to);
     }
 }

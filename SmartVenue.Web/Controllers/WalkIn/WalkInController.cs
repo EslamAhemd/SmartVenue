@@ -1,4 +1,5 @@
-﻿
+﻿using SmartVenue.Business.Common;
+
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -51,6 +52,10 @@ namespace SmartVenue.Web.Controllers
             if (userId == null)
                 return Unauthorized();
 
+            // The menu link has no venue: use the employee's own venue.
+            if (venueId <= 0)
+                venueId = (await _venueEmployeeService.GetEmployeeVenueIdsAsync(userId.Value)).FirstOrDefault();
+
             var venue = await _venueManagementService
                 .GetVenueByIdAsync(venueId);
 
@@ -72,7 +77,7 @@ namespace SmartVenue.Web.Controllers
             }
 
             var selectedDate = date ??
-                DateOnly.FromDateTime(DateTime.Today);
+                DateOnly.FromDateTime(VenueClock.Now);
 
             var occurrences =
                 await _sessionService.GetSessionOccurrencesAsync(
@@ -82,7 +87,7 @@ namespace SmartVenue.Web.Controllers
             var availableOccurrences = occurrences
                 .Where(o =>
                     o.Status == SmartVenue.Business.Enums.SessionOccurrenceStatus.Open &&
-                    o.EndAt > DateTime.Now &&
+                    o.EndAt > VenueClock.Now &&
                     o.AvailableCapacity > 0)
                 .ToList();
 
@@ -183,7 +188,7 @@ namespace SmartVenue.Web.Controllers
                 }
 
                 var ticket = await _walkInService
-                    .CreateWalkInAsync(dto);
+                    .RegisterWalkInAsync(dto);
 
                 // Generate QR image using the original token returned by the service.
                 using var qrGenerator = new QRCodeGenerator();
@@ -223,12 +228,12 @@ namespace SmartVenue.Web.Controllers
             var occurrences =
                 await _sessionService.GetSessionOccurrencesAsync(
                     model.VenueId,
-                    DateOnly.FromDateTime(DateTime.Today));
+                    DateOnly.FromDateTime(VenueClock.Now));
 
             model.Occurrences = occurrences
                 .Where(o =>
                     o.Status == SmartVenue.Business.Enums.SessionOccurrenceStatus.Open &&
-                    o.EndAt > DateTime.Now &&
+                    o.EndAt > VenueClock.Now &&
                     o.AvailableCapacity > 0)
                 .ToList();
         }

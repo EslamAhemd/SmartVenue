@@ -7,7 +7,6 @@ using SmartVenue.Business.Interfaces;
 
 namespace SmartVenue.Web.Hubs
 {
-    [Authorize]
     public class OccupancyHub : Hub
     {
         private readonly IAppDbContext _db;
@@ -19,6 +18,13 @@ namespace SmartVenue.Web.Hubs
 
         public const string StaffGroup = "staff";
 
+        public const string PublicGroup = "public";
+
+        // Anonymous visitors of a venue page: they only ever receive what the venue allows.
+        public Task JoinPublicGroup(int venueId)
+            => Groups.AddToGroupAsync(Context.ConnectionId, $"{PublicGroup}_{venueId}");
+
+        [Authorize]
         public async Task JoinStaffGroup(int venueId)
         {
             if (venueId <= 0)

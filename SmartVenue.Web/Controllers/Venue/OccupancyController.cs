@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 using SmartVenue.Business.Constants;
 using SmartVenue.Business.Interfaces;
-using SmartVenue.Business.Interfaces.Occupancy;
+using SmartVenue.Business.Interfaces.Visits;
 using SmartVenue.Web.Extensions;
 
 namespace SmartVenue.Web.Controllers.Venue
@@ -36,8 +36,20 @@ namespace SmartVenue.Web.Controllers.Venue
             if (!await CanAccessVenueAsync(venueId))
                 return Forbid();
 
-            var result = await _occupancyService
-                .GetOccupancyStatusAsync(venueId);
+            var capacity = await _db.Venues.AsNoTracking()
+                .Where(v => v.Id == venueId)
+                .Select(v => v.TotalCapacity)
+                .FirstOrDefaultAsync();
+            var current = await _occupancyService.GetCurrentOccupancyAsync(venueId);
+
+            var result = new
+            {
+                VenueId = venueId,
+                CurrentOccupancy = current,
+                TotalCapacity = capacity,
+                OccupancyPercentage = capacity > 0 ? current * 100.0 / capacity : 0,
+                Status = await _occupancyService.GetOccupancyStatusAsync(venueId)
+            };
 
             return Json(result);
         }

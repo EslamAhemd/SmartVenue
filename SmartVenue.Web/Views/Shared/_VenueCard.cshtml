@@ -87,7 +87,7 @@
         else if (!string.IsNullOrWhiteSpace(Model.PrimaryExternalBookingUrl))
         {
             <a href="@Model.PrimaryExternalBookingUrl" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-4 bg-[#0F766E] hover:opacity-90 text-white text-sm font-semibold rounded-[12px] transition text-center flex items-center justify-center gap-1.5">
-                <span>Book on @(string.IsNullOrWhiteSpace(Model.PrimaryExternalBookingLabel) ? "Website" : Model.PrimaryExternalBookingLabel)</span>
+                <span>@(string.IsNullOrWhiteSpace(Model.PrimaryExternalBookingLabel) ? "Website" : Model.PrimaryExternalBookingLabel)</span>
                 <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
             </a>
         }

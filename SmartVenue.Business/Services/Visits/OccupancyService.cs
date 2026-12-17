@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using SmartVenue.Business.Interfaces.Occupancy;
+using Microsoft.EntityFrameworkCore;
 using SmartVenue.Business.Constants;
 using SmartVenue.Business.DTOs.Administration;
 using SmartVenue.Business.DTOs.Occupancy;
@@ -17,6 +18,7 @@ namespace SmartVenue.Business.Services.Visits
         private readonly ICurrentUserService _currentUser;
         private readonly IVenueEmployeeService _employees;
         private readonly IAuditService _audit;
+        private readonly Lazy<IOccupancyNotifier> _notifier;
         private readonly IPlatformSettingsReader? _settings;
 
         public OccupancyService(
@@ -24,12 +26,14 @@ namespace SmartVenue.Business.Services.Visits
             ICurrentUserService currentUser,
             IVenueEmployeeService employees,
             IAuditService audit,
+            Lazy<IOccupancyNotifier> notifier,
             IPlatformSettingsReader? settings = null)
         {
             _db = db;
             _currentUser = currentUser;
             _employees = employees;
             _audit = audit;
+            _notifier = notifier;
             _settings = settings;
         }
 
@@ -206,6 +210,7 @@ namespace SmartVenue.Business.Services.Visits
             });
 
             await transaction.CommitAsync();
+            await _notifier.Value.PublishAsync(dto.VenueId);
         }
 
         public async Task<string> GetOccupancyStatusAsync(int venueId)
@@ -243,6 +248,38 @@ namespace SmartVenue.Business.Services.Visits
             }
 
             return result;
+        }
+
+        public async Task<IReadOnlyList<PeakHourDto>> GetPeakHoursAsync(int venueId, DateTime from, DateTime to)
+        {
+            if (from >= to)
+                throw new ArgumentException("The start date must be earlier than the end date.");
+
+            var userId = _currentUser.UserId
+                ?? throw new UnauthorizedAccessException("User is not logged in.");
+
+            if (!await _employees.HasPermissionAsync(userId, venueId, "CanScanTickets"))
+                throw new UnauthorizedAccessException("You are not allowed to view this venue's statistics.");
+
+            var checkIns = await _db.Visits
+                .AsNoTracking()
+                .Where(v => v.VenueId == venueId && v.CheckInAt >= from && v.CheckInAt < to)
+                .Select(v => v.CheckInAt)
+                .ToListAsync();
+
+            return checkIns
+                .GroupBy(d => new { d.Hour, d.DayOfWeek })
+                .Select(g => new PeakHourDto
+                {
+                    Hour = g.Key.Hour,
+                    DayOfWeek = (int)g.Key.DayOfWeek,
+                    DayName = g.Key.DayOfWeek.ToString(),
+                    VisitCount = g.Count()
+                })
+                .OrderByDescending(x => x.VisitCount)
+                .ThenBy(x => x.DayOfWeek)
+                .ThenBy(x => x.Hour)
+                .ToList();
         }
 
         private static string ClassifyStatus(int currentOccupancy, int totalCapacity, int crowdedPct, int fullPct)
