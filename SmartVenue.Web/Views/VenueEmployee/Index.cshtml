@@ -5,51 +5,12 @@
 @{
     ViewData["Title"] = "Venue Employees";
     var venueId = (int)ViewBag.VenueId;
+    ViewData["ActiveTab"] = "Employees";
 }
 
 <div class="min-h-screen flex bg-[#F6F7FB]">
 
-    <!-- Owner Sidebar -->
-    <aside class="w-64 bg-white border-e border-[#E2E8F0] hidden lg:flex flex-col shrink-0">
-        <div>
-            <div class="h-16 px-6 flex items-center gap-2.5 border-b border-[#E2E8F0]">
-                <div class="w-7 h-7 rounded-[8px] bg-[#3341C4] flex items-center justify-center text-white font-bold text-sm">S</div>
-                <span class="font-bold text-lg text-[#0F172A]">Owner Portal</span>
-            </div>
-
-            <nav class="p-3 space-y-1">
-                <a asp-controller="Venue" asp-action="Index" asp-route-venueId="@venueId"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] text-sm text-[#475569] hover:bg-[#F6F7FB]">
-                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-                    Dashboard
-                </a>
-
-                <a asp-controller="Venue" asp-action="Profile" asp-route-venueId="@venueId"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] text-sm text-[#475569] hover:bg-[#F6F7FB]">
-                    <i data-lucide="building-2" class="w-4 h-4"></i>
-                    Venue Profile
-                </a>
-
-                <a asp-controller="Venue" asp-action="Services" asp-route-venueId="@venueId"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] text-sm text-[#475569] hover:bg-[#F6F7FB]">
-                    <i data-lucide="tag" class="w-4 h-4"></i>
-                    Services & Pricing
-                </a>
-
-                <a asp-controller="Venue" asp-action="Sessions" asp-route-venueId="@venueId"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] text-sm text-[#475569] hover:bg-[#F6F7FB]">
-                    <i data-lucide="calendar-clock" class="w-4 h-4"></i>
-                    Sessions & Schedule
-                </a>
-
-                <a asp-controller="VenueEmployee" asp-action="Index" asp-route-venueId="@venueId"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] text-sm font-semibold bg-[#E8EAFB] text-[#3341C4]">
-                    <i data-lucide="users" class="w-4 h-4"></i>
-                    Employees
-                </a>
-            </nav>
-        </div>
-    </aside>
+    <partial name="~/Views/Venue/_OwnerSidebar.cshtml" model="@venueId" />
 
     <!-- Main Content -->
     <main class="flex-1 p-6 sm:p-8 max-w-6xl mx-auto w-full">
