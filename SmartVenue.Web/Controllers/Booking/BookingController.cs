@@ -168,7 +168,6 @@ namespace SmartVenue.Web.Controllers.Booking
                 byte[] qrCodeBytes = qrCode.GetGraphic(20);
 
                 ViewBag.QrCodeImage = Convert.ToBase64String(qrCodeBytes);
-                ViewBag.QrToken = qrToken;
             }
 
             return View(booking);

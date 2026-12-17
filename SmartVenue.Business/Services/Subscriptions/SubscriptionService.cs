@@ -13,6 +13,7 @@ using SmartVenue.Business.Enums;
 using SmartVenue.Business.Interfaces;
 using SmartVenue.Business.Interfaces.Subscriptions;
 using SmartVenue.Business.Interfaces.Payments;
+using SmartVenue.Business.Interfaces.QrTickets;
 using SmartVenue.Business.Interfaces.Venues;
 
 namespace SmartVenue.Business.Services.Subscriptions
@@ -23,6 +24,7 @@ namespace SmartVenue.Business.Services.Subscriptions
         private readonly ICurrentUserService _currentUser;
         private readonly IVenueCatalogService _venueCatalog;
         private readonly Lazy<IPaymentService> _paymentService;
+        private readonly IQrTicketService _qrTicketService;
         private readonly ILogger<SubscriptionService>? _logger;
 
         public SubscriptionService(
@@ -30,12 +32,14 @@ namespace SmartVenue.Business.Services.Subscriptions
             ICurrentUserService currentUser,
             IVenueCatalogService venueCatalog,
             Lazy<IPaymentService> paymentService,
+            IQrTicketService qrTicketService,
             ILogger<SubscriptionService>? logger = null)
         {
             _context = context;
             _currentUser = currentUser;
             _venueCatalog = venueCatalog;
             _paymentService = paymentService;
+            _qrTicketService = qrTicketService;
             _logger = logger;
         }
 
@@ -567,6 +571,23 @@ namespace SmartVenue.Business.Services.Subscriptions
 
                 subscription.Status = SubscriptionStatus.Cancelled;
                 subscription.CancelledAt = DateTime.UtcNow;
+
+                foreach (var pendingPayment in subscription.Payments
+                             .Where(p => p.Status == PaymentStatus.Pending))
+                {
+                    pendingPayment.Status = PaymentStatus.Cancelled;
+                    pendingPayment.UpdatedAt = DateTime.UtcNow;
+                    pendingPayment.UpdatedBy = customerId;
+                }
+
+                var activeQrTicketId = await _context.QrTickets
+                    .Where(t => t.CustomerSubscriptionId == subscription.Id &&
+                                t.Status == SmartVenue.Business.Enums.TicketStatus.Active)
+                    .Select(t => (int?)t.Id)
+                    .FirstOrDefaultAsync();
+                if (activeQrTicketId.HasValue)
+                    await _qrTicketService.RevokeQrTicketAsync(activeQrTicketId.Value);
+
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
             }
