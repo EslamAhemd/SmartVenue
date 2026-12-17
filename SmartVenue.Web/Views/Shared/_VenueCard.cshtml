@@ -3,7 +3,7 @@
 <div data-venue-id="@Model.Id" class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden hover:shadow-md transition flex flex-col justify-between">
     <div>
         <div class="h-48 relative bg-slate-100">
-            <img src="@Model.PrimaryImageUrl" alt="@Model.Name" class="w-full h-full object-cover">
+            <img src="@Model.PrimaryImageUrl" alt="@Model.Name" onerror="this.onerror=null;this.src='/images/venues/cinema2.jpg';" class="w-full h-full object-cover">
 
             <div class="absolute top-3 start-3">
                 @if (Model.IsContracted)

@@ -225,7 +225,7 @@
                     @foreach (var img in venue.Images)
                     {
                         <div class="relative rounded-[12px] overflow-hidden border border-[#E2E8F0] group aspect-[4/3]">
-                            <img src="@img.Url" alt="Venue photo" class="w-full h-full object-cover">
+                            <img src="@img.Url" alt="Venue photo" onerror="this.onerror=null;this.src='/images/venues/cinema2.jpg';" class="w-full h-full object-cover">
                             @if (img.IsPrimary)
                             {
                                 <span class="absolute top-2 left-2 px-2 py-0.5 rounded-[6px] bg-[#3341C4] text-white text-[10px] font-bold">PRIMARY</span>

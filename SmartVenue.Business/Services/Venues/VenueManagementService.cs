@@ -180,7 +180,7 @@ namespace SmartVenue.Business.Services.Venues
 
             var primaryImg = venue.Images.FirstOrDefault(i => i.IsPrimary)?.Url
                 ?? venue.Images.FirstOrDefault()?.Url
-                ?? "https://images.unsplash.com/photo-1571902943202-507ec2618e8f?auto=format&fit=crop&w=900&q=80";
+                ?? GetDefaultImageByType(venue.VenueType, venue.Id);
 
             return new VenueDetailsDto
             {
@@ -202,6 +202,9 @@ namespace SmartVenue.Business.Services.Venues
                 AverageRating = venue.AverageRating,
                 ReviewCount = venue.ReviewCount,
                 InsideNow = insideNow,
+                CurrentOccupancy = insideNow,
+                ShowPublicOccupancy = venue.Policy?.ShowPublicOccupancy ?? true,
+                CanViewExactOccupancy = true,
                 Policy = venue.Policy == null ? null : new VenuePolicyDto
                 {
                     VenueId = venue.Policy.VenueId,
@@ -211,7 +214,10 @@ namespace SmartVenue.Business.Services.Venues
                     HoldMinutes = venue.Policy.HoldMinutes,
                     WaitingListOfferMinutes = venue.Policy.WaitingListOfferMinutes,
                     AllowReviews = venue.Policy.AllowReviews,
-                    ShowPublicOccupancy = venue.Policy.ShowPublicOccupancy
+                    ShowPublicOccupancy = venue.Policy.ShowPublicOccupancy,
+                    RefundPolicyType = venue.Policy.RefundPolicyType,
+                    FullRefundCutoffMinutes = venue.Policy.FullRefundCutoffMinutes,
+                    PartialRefundPercent = venue.Policy.PartialRefundPercent
                 },
                 Images = venue.Images.OrderBy(i => i.SortOrder).Select(i => new VenueImageDto
                 {
@@ -773,5 +779,19 @@ namespace SmartVenue.Business.Services.Venues
             Notes = partnership.Notes,
             ManagedByUserId = partnership.ManagedByUserId
         };
+
+        private static string GetDefaultImageByType(VenueType venueType, int venueId)
+        {
+            var isEven = venueId % 2 == 0;
+            return venueType switch
+            {
+                VenueType.SwimmingPool => isEven ? "/images/venues/swimming-pool.jpg" : "/images/venues/swimming-pool2.jpg",
+                VenueType.Gym => isEven ? "/images/venues/gym.jpg" : "/images/venues/gym2.jpg",
+                VenueType.Cinema => isEven ? "/images/venues/cinema.jpg" : "/images/venues/cinema2.jpg",
+                VenueType.GamingCenter => "/images/venues/cafe.jpg",
+                VenueType.SportsClub => isEven ? "/images/venues/gym2.jpg" : "/images/venues/swimming-pool2.jpg",
+                _ => "/images/venues/cafe.jpg"
+            };
+        }
     }
 }

@@ -4,7 +4,7 @@
 }
 
 <!-- Hero Section -->
-<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-14 fade-in">
+<section class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-14 fade-in">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         <div class="lg:col-span-7 space-y-6">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E8EAFB] text-[#3341C4] text-[13px] font-semibold">
@@ -37,7 +37,7 @@
             <div class="relative rounded-[12px] overflow-hidden border border-[#E2E8F0] shadow-md aspect-[4/3] bg-slate-200">
                 @{
                     var heroVenue = Model?.FeaturedVenues?.FirstOrDefault();
-                    var heroImage = heroVenue?.VenueType switch
+                    var defaultHeroImage = heroVenue?.VenueType switch
                     {
                         SmartVenue.Business.Enums.VenueType.Cinema => "/images/venues/cinema2.jpg",
                         SmartVenue.Business.Enums.VenueType.SwimmingPool => "/images/venues/swimming-pool2.jpg",
@@ -46,8 +46,11 @@
                         SmartVenue.Business.Enums.VenueType.SportsClub => "/images/venues/gym2.jpg",
                         _ => "/images/venues/cinema2.jpg"
                     };
+                    var heroImage = !string.IsNullOrWhiteSpace(heroVenue?.PrimaryImageUrl)
+                        ? heroVenue.PrimaryImageUrl
+                        : defaultHeroImage;
                 }
-                <img src="@heroImage" alt="@(heroVenue?.Name ?? "SmartVenue")" class="w-full h-full object-cover">
+                <img src="@heroImage" alt="@(heroVenue?.Name ?? "SmartVenue")" onerror="this.onerror=null;this.src='@defaultHeroImage';" class="w-full h-full object-cover">
 
                 <div class="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-xs p-3.5 rounded-[12px] border border-[#E2E8F0] flex items-center justify-between shadow-sm">
                     <div>
@@ -65,7 +68,7 @@
 </section>
 
 <!-- Category Cards Section -->
-<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+<section class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
         <a asp-controller="VenueDiscovery" asp-action="Explore" asp-route-category="Swimming Pools" class="bg-white p-5 rounded-[12px] border border-[#E2E8F0] hover:border-[#3341C4] transition text-start flex items-center gap-4 group">
             <div class="w-11 h-11 rounded-[12px] bg-[#E8EAFB] text-[#3341C4] group-hover:bg-[#3341C4] group-hover:text-white flex items-center justify-center transition shrink-0">
@@ -110,7 +113,7 @@
 </section>
 
 <!-- Featured Venues Section -->
-<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+<section class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
     <div class="flex items-center justify-between mb-6">
         <div>
             <h2 class="text-[28px] font-bold text-[#0F172A]">Featured Venues</h2>

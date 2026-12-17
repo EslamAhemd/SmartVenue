@@ -19,7 +19,7 @@
     <div class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden">
         <!-- Banner Image -->
         <div class="h-72 relative">
-            <img src="@v.PrimaryImageUrl" alt="@v.Name" class="w-full h-full object-cover">
+            <img src="@v.PrimaryImageUrl" alt="@v.Name" onerror="this.onerror=null;this.src='/images/venues/cinema2.jpg';" class="w-full h-full object-cover">
 
             <div class="absolute top-4 left-4">
                 @if (v.IsContracted)

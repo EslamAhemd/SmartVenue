@@ -1,4 +1,6 @@
 ﻿@using SmartVenue.Business.Constants
+@inject SmartVenue.Business.Interfaces.ICurrentUserService CurrentUser
+@inject SmartVenue.Business.Interfaces.Notifications.INotificationService NotificationService
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -62,13 +64,37 @@
                 font-family: 'Cairo', 'Inter', sans-serif;
             }
 
-            /* Dark mode (from the approved design) */
+            [dir="rtl"] [data-lucide="arrow-left"],
+            [dir="rtl"] [data-lucide="arrow-right"] {
+                transform: scaleX(-1);
+            }
+
+            /* Balanced full-laptop width for primary containers without breaking small centered cards/modals */
+            @@media (min-width: 1024px) {
+                main > section.max-w-7xl,
+                main > section.max-w-6xl,
+                main > section.max-w-5xl,
+                main > section.max-w-4xl,
+                main > div > .max-w-6xl,
+                main > div > .max-w-5xl,
+                main > div > .max-w-4xl {
+                    max-width: min(94vw, 1520px) !important;
+                }
+
+                main > div.min-h-screen.flex > main.flex-1 {
+                    max-width: 100% !important;
+                    min-width: 0;
+                }
+            }
+
+            /* Dark mode (Unified across all modules & Tailwind utility variants) */
             html.dark body {
                 background-color: #090D16 !important;
                 color: #F8FAFC !important;
             }
 
-            html.dark .bg-white {
+            html.dark .bg-white,
+            html.dark .bg-white\/90 {
                 background-color: #111827 !important;
             }
 
@@ -76,41 +102,154 @@
                 background-color: rgba(17, 24, 39, 0.95) !important;
             }
 
-            html.dark .bg-\[\#F6F7FB\] {
+            html.dark .bg-\[\#F6F7FB\],
+            html.dark .bg-\[\#F6F7FB\]\/50,
+            html.dark .bg-slate-50,
+            html.dark .bg-gray-50 {
                 background-color: #090D16 !important;
             }
 
-            html.dark .hover\:bg-\[\#F6F7FB\]:hover,
-            html.dark .hover\:bg-\[\#F6F7FB\]\/60:hover {
+            html.dark .bg-slate-100,
+            html.dark .bg-slate-200,
+            html.dark .bg-gray-100 {
                 background-color: #1E293B !important;
+            }
+
+            html.dark .bg-gradient-to-br.from-\[\#F6F7FB\].to-\[\#E8EAFB\] {
+                background-image: linear-gradient(to bottom right, #090D16, #111827) !important;
+            }
+
+            html.dark .hover\:bg-\[\#F6F7FB\]:hover,
+            html.dark .hover\:bg-\[\#F6F7FB\]\/60:hover,
+            html.dark .hover\:bg-slate-50:hover,
+            html.dark .hover\:bg-slate-100:hover {
+                background-color: #1E293B !important;
+            }
+
+            html.dark .hover\:bg-\[\#E8EAFB\]:hover {
+                background-color: rgba(51, 65, 196, 0.32) !important;
+            }
+
+            html.dark .hover\:bg-red-50:hover {
+                background-color: rgba(220, 38, 38, 0.18) !important;
             }
 
             html.dark .border-\[\#E2E8F0\],
             html.dark .divide-\[\#E2E8F0\] > :not([hidden]) ~ :not([hidden]),
-            html.dark .border-\[\#CBD5E1\] {
+            html.dark .border-\[\#CBD5E1\],
+            html.dark .border-slate-100,
+            html.dark .border-slate-200,
+            html.dark .border-slate-300,
+            html.dark .border-gray-200,
+            html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+            html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
                 border-color: #1F2937 !important;
             }
 
-            html.dark .text-\[\#0F172A\] {
+            html.dark .border-red-200 {
+                border-color: rgba(248, 113, 113, 0.35) !important;
+            }
+
+            html.dark .border-amber-200 {
+                border-color: rgba(251, 191, 36, 0.35) !important;
+            }
+
+            html.dark .border-emerald-200 {
+                border-color: rgba(52, 211, 153, 0.35) !important;
+            }
+
+            html.dark .text-\[\#0F172A\],
+            html.dark .text-\[\#334155\],
+            html.dark .text-slate-900,
+            html.dark .text-slate-800,
+            html.dark .text-slate-700,
+            html.dark .text-gray-900,
+            html.dark .text-gray-800,
+            html.dark .text-gray-700 {
                 color: #F8FAFC !important;
             }
 
-            html.dark .text-\[\#475569\], html.dark .text-\[\#64748B\] {
+            html.dark .text-\[\#475569\],
+            html.dark .text-\[\#64748B\],
+            html.dark .text-slate-600,
+            html.dark .text-slate-500,
+            html.dark .text-slate-400,
+            html.dark .text-gray-600,
+            html.dark .text-gray-500 {
                 color: #94A3B8 !important;
             }
 
-            html.dark .bg-\[\#E8EAFB\] {
+            html.dark .text-\[\#3341C4\] {
+                color: #818CF8 !important;
+            }
+
+            html.dark .text-\[\#0F766E\] {
+                color: #2DD4BF !important;
+            }
+
+            html.dark .bg-\[\#3341C4\],
+            html.dark .bg-\[\#0F766E\] {
+                color: #FFFFFF !important;
+            }
+
+            html.dark .bg-\[\#E8EAFB\],
+            html.dark .bg-\[\#E8EAFB\]\/20,
+            html.dark .bg-\[\#E8EAFB\]\/50,
+            html.dark .bg-\[\#E8EAFB\]\/60,
+            html.dark .bg-blue-50,
+            html.dark .bg-indigo-50 {
                 background-color: rgba(51, 65, 196, 0.22) !important;
             }
 
-            html.dark .bg-\[\#D5F5EF\] {
+            html.dark .bg-\[\#D5F5EF\],
+            html.dark .bg-emerald-50,
+            html.dark .bg-green-100 {
                 background-color: rgba(15, 118, 110, 0.25) !important;
             }
 
-            html.dark input, html.dark select, html.dark textarea {
+            html.dark .text-emerald-700,
+            html.dark .text-emerald-800,
+            html.dark .text-emerald-900,
+            html.dark .text-green-700 {
+                color: #6EE7B7 !important;
+            }
+
+            html.dark .bg-amber-50,
+            html.dark .bg-amber-100 {
+                background-color: rgba(217, 119, 6, 0.22) !important;
+            }
+
+            html.dark .text-amber-600,
+            html.dark .text-amber-700,
+            html.dark .text-amber-800,
+            html.dark .text-amber-900 {
+                color: #FCD34D !important;
+            }
+
+            html.dark .bg-red-50,
+            html.dark .bg-red-100,
+            html.dark .bg-\[\#FEE2E2\] {
+                background-color: rgba(220, 38, 38, 0.22) !important;
+            }
+
+            html.dark .text-red-600,
+            html.dark .text-red-700,
+            html.dark .text-red-800,
+            html.dark .text-\[\#991B1B\] {
+                color: #FCA5A5 !important;
+            }
+
+            html.dark input,
+            html.dark select,
+            html.dark textarea {
                 background-color: #0F172A !important;
                 color: #F8FAFC !important;
                 border-color: #334155 !important;
+            }
+
+            html.dark input::placeholder,
+            html.dark textarea::placeholder {
+                color: #64748B !important;
             }
 
             .no-scrollbar {
@@ -174,11 +313,21 @@
         string NavLinkClass(bool isActive, bool useTeal = false)
         {
             if (!isActive)
-                return "px-2.5 py-1.5 rounded-[10px] text-[#475569] hover:text-[#3341C4] hover:bg-[#F6F7FB] font-medium transition flex items-center gap-1 whitespace-nowrap";
+                return "px-2.5 py-1.5 rounded-[10px] text-[#475569] hover:text-[#3341C4] hover:bg-[#F6F7FB] font-medium transition inline-flex items-center gap-1.5 whitespace-nowrap";
 
             return useTeal
-                ? "px-2.5 py-1.5 rounded-[10px] bg-[#D5F5EF] text-[#0F766E] font-semibold transition flex items-center gap-1 whitespace-nowrap"
-                : "px-2.5 py-1.5 rounded-[10px] bg-[#E8EAFB] text-[#3341C4] font-semibold transition flex items-center gap-1 whitespace-nowrap";
+                ? "px-2.5 py-1.5 rounded-[10px] bg-[#D5F5EF] text-[#0F766E] font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap"
+                : "px-2.5 py-1.5 rounded-[10px] bg-[#E8EAFB] text-[#3341C4] font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap";
+        }
+
+        string MobileNavLinkClass(bool isActive, bool useTeal = false)
+        {
+            if (!isActive)
+                return "px-3 py-2 rounded-[10px] text-[#475569] hover:text-[#3341C4] hover:bg-[#F6F7FB] font-medium transition flex items-center gap-2";
+
+            return useTeal
+                ? "px-3 py-2 rounded-[10px] bg-[#D5F5EF] text-[#0F766E] font-semibold transition flex items-center gap-2"
+                : "px-3 py-2 rounded-[10px] bg-[#E8EAFB] text-[#3341C4] font-semibold transition flex items-center gap-2";
         }
 
         var isHomeActive = IsRouteActive("Home", "Index");
@@ -196,16 +345,23 @@
         var isSupportActive = IsRouteActive("Support");
         var isNotificationsActive = IsRouteActive("Notification");
         var isStaffOrAdmin = User.IsInRole(AppRoles.VenueOwner) || User.IsInRole(AppRoles.VenueEmployee) || User.IsInRole(AppRoles.PlatformAdmin);
+
+        var unreadNotificationsCount = 0;
+        if (User.Identity?.IsAuthenticated == true && CurrentUser.UserId is int uid)
+        {
+            var userNotifications = await NotificationService.GetUserNotificationsAsync(uid);
+            unreadNotificationsCount = userNotifications.Count(n => !n.IsRead);
+        }
     }
     <header class="bg-white border-b border-[#E2E8F0] sticky top-0 z-40">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-4 min-w-0">
+        <div class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 xl:gap-5 min-w-0 flex-1">
                 <a asp-controller="Home" asp-action="Index" class="flex items-center gap-2 shrink-0 whitespace-nowrap">
                     <div class="w-8 h-8 rounded-[8px] bg-[#3341C4] flex items-center justify-center text-white font-bold text-base">S</div>
                     <span class="font-bold text-xl tracking-tight text-[#0F172A]">SmartVenue</span>
                 </a>
 
-                <nav aria-label="Primary Navigation" class="hidden md:flex items-center gap-1 text-[12.5px] whitespace-nowrap">
+                <nav aria-label="Primary Navigation" class="hidden xl:flex items-center gap-1 text-[13px] min-w-0 whitespace-nowrap">
                     <a asp-controller="Home" asp-action="Index" class="@NavLinkClass(isHomeActive) shrink-0">Home</a>
                     <a asp-controller="VenueDiscovery" asp-action="Explore" class="@NavLinkClass(isExploreActive) shrink-0">Explore Venues</a>
 
@@ -311,38 +467,139 @@
             <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <a asp-controller="Notification" asp-action="Index" title="Notifications" aria-label="Notifications"
-                       class="shrink-0 w-9 h-9 rounded-[10px] border border-[#E2E8F0] flex items-center justify-center transition @(isNotificationsActive ? "bg-[#E8EAFB] text-[#3341C4]" : "bg-[#F6F7FB] hover:bg-[#E8EAFB] text-[#0F172A]")">
+                    <a asp-controller="Notification" asp-action="Index"
+                       title="@(unreadNotificationsCount > 0 ? $"Notifications ({unreadNotificationsCount} unread)" : "Notifications")"
+                       aria-label="Notifications"
+                       data-unread-count="@unreadNotificationsCount"
+                       class="relative shrink-0 w-9 h-9 rounded-[10px] border border-[#E2E8F0] flex items-center justify-center transition @(isNotificationsActive ? "bg-[#E8EAFB] text-[#3341C4]" : "bg-[#F6F7FB] hover:bg-[#E8EAFB] text-[#0F172A]")">
                         <i data-lucide="bell" class="w-4 h-4"></i>
+                        @if (unreadNotificationsCount > 0)
+                        {
+                            <span id="sv-unread-dot"
+                                  aria-label="@unreadNotificationsCount unread notifications"
+                                  class="absolute -top-1 -end-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-[#111827] leading-none">
+                                @(unreadNotificationsCount > 9 ? "9+" : unreadNotificationsCount.ToString())
+                            </span>
+                        }
                     </a>
                 }
                 <button type="button" onclick="svToggleLang()" title="Language" aria-label="Language" class="shrink-0 px-2.5 py-1.5 rounded-[10px] text-xs font-semibold bg-[#F6F7FB] hover:bg-[#E8EAFB] text-[#0F172A] border border-[#E2E8F0] transition flex items-center gap-1.5">
-                    <i data-lucide="globe" class="w-3.5 h-3.5"></i><span id="lang-toggle-label" class="hidden 2xl:inline">عربي</span>
+                    <i data-lucide="globe" class="w-3.5 h-3.5 shrink-0"></i><span id="lang-toggle-label" class="hidden sm:inline">عربي</span>
                 </button>
                 <button type="button" onclick="svToggleTheme()" title="Theme" aria-label="Theme" class="shrink-0 px-2.5 py-1.5 rounded-[10px] text-xs font-semibold bg-[#F6F7FB] hover:bg-[#E8EAFB] text-[#0F172A] border border-[#E2E8F0] transition flex items-center gap-1.5">
-                    <i data-lucide="moon" id="theme-toggle-icon" class="w-3.5 h-3.5"></i><span id="theme-toggle-label" class="hidden 2xl:inline">Dark</span>
+                    <i data-lucide="moon" id="theme-toggle-icon" class="w-3.5 h-3.5 shrink-0"></i><span id="theme-toggle-label" class="hidden sm:inline">Dark</span>
                 </button>
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <a asp-controller="Account" asp-action="Profile" class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-sm font-semibold text-[#0F172A] bg-[#F6F7FB] hover:bg-[#E8EAFB] rounded-[12px] border border-[#E2E8F0] transition">
+                    <a asp-controller="Account" asp-action="Profile" class="shrink-0 flex items-center gap-2 px-2.5 py-1.5 text-sm font-semibold text-[#0F172A] bg-[#F6F7FB] hover:bg-[#E8EAFB] rounded-[12px] border border-[#E2E8F0] transition" title="@User.Identity.Name">
                         <span class="w-6 h-6 rounded-full bg-[#3341C4] text-white text-xs flex items-center justify-center font-bold shrink-0">
                             @(User.Identity.Name?.Substring(0, 1).ToUpperInvariant() ?? "U")
                         </span>
-                        <span class="hidden xl:inline max-w-[140px] truncate">@User.Identity.Name</span>
+                        <span class="hidden 2xl:inline max-w-[140px] truncate">@User.Identity.Name</span>
                     </a>
                     <form asp-controller="Auth" asp-action="Logout" method="post" class="inline shrink-0">
                         @Html.AntiForgeryToken()
-                        <button type="submit" class="px-3 py-1.5 text-sm font-semibold text-[#991B1B] hover:bg-[#FEE2E2]/60 rounded-[12px] transition whitespace-nowrap">
+                        <button type="submit" class="px-2.5 py-1.5 text-sm font-semibold text-[#991B1B] hover:bg-[#FEE2E2]/60 rounded-[12px] transition whitespace-nowrap">
                             Logout
                         </button>
                     </form>
                 }
                 else
                 {
-                    <a asp-controller="Auth" asp-action="Login" class="shrink-0 px-4 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F6F7FB] rounded-[12px] transition">Login</a>
-                    <a asp-controller="Auth" asp-action="Register" class="shrink-0 px-4 py-2 text-sm font-semibold bg-[#3341C4] hover:bg-[#232F9A] text-white rounded-[12px] transition shadow-xs">Register</a>
+                    <a asp-controller="Auth" asp-action="Login" class="shrink-0 px-3.5 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F6F7FB] rounded-[12px] transition">Login</a>
+                    <a asp-controller="Auth" asp-action="Register" class="shrink-0 px-3.5 py-2 text-sm font-semibold bg-[#3341C4] hover:bg-[#232F9A] text-white rounded-[12px] transition shadow-xs">Register</a>
                 }
+
+                <button type="button" id="sv-mobile-menu-btn" onclick="svToggleMobileNav()" aria-label="Toggle Menu" aria-expanded="false"
+                        class="xl:hidden shrink-0 w-9 h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F6F7FB] hover:bg-[#E8EAFB] text-[#0F172A] flex items-center justify-center transition">
+                    <i data-lucide="menu" class="w-4 h-4"></i>
+                </button>
             </div>
+        </div>
+
+        <!-- Responsive Tablet & Mobile Navigation Drawer -->
+        <div id="sv-mobile-nav" class="hidden xl:hidden border-t border-[#E2E8F0] bg-white px-4 py-3 space-y-1 text-sm">
+            <a asp-controller="Home" asp-action="Index" class="@MobileNavLinkClass(isHomeActive)">Home</a>
+            <a asp-controller="VenueDiscovery" asp-action="Explore" class="@MobileNavLinkClass(isExploreActive)">Explore Venues</a>
+
+            @if (User.IsInRole(AppRoles.Customer))
+            {
+                <a asp-controller="Booking" asp-action="MyBookings" class="@MobileNavLinkClass(isBookingsActive)">My Bookings</a>
+                <a asp-controller="Subscription" asp-action="MySubscriptions" class="@MobileNavLinkClass(isSubscriptionsActive)">Subscriptions</a>
+                <a asp-controller="WaitingList" asp-action="Index" class="@MobileNavLinkClass(isWaitlistActive)">Waitlist</a>
+                <a asp-controller="VenueJoinRequest" asp-action="Create" class="@MobileNavLinkClass(isAddVenueActive)">Add My Venue</a>
+                <a asp-controller="VenueJoinRequest" asp-action="My" class="@MobileNavLinkClass(isMyRequestsActive)">My Requests</a>
+            }
+
+            @if (User.IsInRole(AppRoles.VenueOwner))
+            {
+                <a asp-controller="Venue" asp-action="Index" class="@MobileNavLinkClass(isOwnerPortalActive)">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+                    <span>Owner Portal</span>
+                </a>
+                <a asp-controller="Insights" asp-action="Owner" class="@MobileNavLinkClass(IsRouteActive("Insights"))">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+                    <span>Insights</span>
+                </a>
+            }
+
+            @if (User.IsInRole(AppRoles.VenueEmployee))
+            {
+                <a asp-controller="Visits" asp-action="Index" class="@MobileNavLinkClass(isGateActive, useTeal: true)">
+                    <i data-lucide="qr-code" class="w-4 h-4 shrink-0"></i>
+                    <span>Gate Check-In</span>
+                </a>
+                <a asp-controller="WalkIn" asp-action="Create" class="@MobileNavLinkClass(isWalkInActive, useTeal: true)">
+                    <i data-lucide="user-plus" class="w-4 h-4 shrink-0"></i>
+                    <span>Walk-In</span>
+                </a>
+            }
+
+            @if (isStaffOrAdmin)
+            {
+                <a asp-controller="Payment" asp-action="PendingCash" class="@MobileNavLinkClass(isPendingCashActive, useTeal: true)">
+                    <i data-lucide="banknote" class="w-4 h-4 shrink-0"></i>
+                    <span>Pending Cash</span>
+                </a>
+            }
+
+            @if (User.IsInRole(AppRoles.PlatformAdmin))
+            {
+                <a asp-controller="VenueJoinRequest" asp-action="Index" class="@MobileNavLinkClass(isAdminRequestsActive)">
+                    <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+                    <span>Admin Requests</span>
+                </a>
+                <a asp-controller="Insights" asp-action="Platform" class="@MobileNavLinkClass(IsRouteActive("Insights"))">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+                    <span>Insights</span>
+                </a>
+            }
+
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                @if (isStaffOrAdmin)
+                {
+                    <a asp-controller="Support" asp-action="Inbox" class="@MobileNavLinkClass(isSupportActive)">
+                        <i data-lucide="life-buoy" class="w-4 h-4 shrink-0"></i>
+                        <span>Support Inbox</span>
+                    </a>
+                }
+                else
+                {
+                    <a asp-controller="Support" asp-action="Index" class="@MobileNavLinkClass(isSupportActive)">
+                        <i data-lucide="life-buoy" class="w-4 h-4 shrink-0"></i>
+                        <span>Support</span>
+                    </a>
+                }
+                <a asp-controller="Notification" asp-action="Index" class="@MobileNavLinkClass(isNotificationsActive)">
+                    <i data-lucide="bell" class="w-4 h-4 shrink-0"></i>
+                    <span>Notifications</span>
+                    @if (unreadNotificationsCount > 0)
+                    {
+                        <span class="ms-auto w-2.5 h-2.5 rounded-full bg-red-600"></span>
+                    }
+                </a>
+            }
         </div>
     </header>
 
@@ -354,7 +611,7 @@
     }
     @if (successMsg != null)
     {
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 w-full">
+        <div class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 mt-4">
             <div class="bg-[#D5F5EF] border border-[#0F766E]/20 text-[#0F766E] px-4 py-3 rounded-[12px] flex items-center gap-2.5 shadow-xs">
                 <i data-lucide="check-circle" class="w-5 h-5 shrink-0"></i>
                 <span class="font-medium text-sm">@successMsg</span>
@@ -363,7 +620,7 @@
     }
     @if (errorMsg != null)
     {
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 w-full">
+        <div class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 mt-4">
             <div class="bg-[#FEE2E2] border border-[#EF4444]/20 text-[#991B1B] px-4 py-3 rounded-[12px] flex items-center gap-2.5 shadow-xs">
                 <i data-lucide="alert-circle" class="w-5 h-5 shrink-0"></i>
                 <span class="font-medium text-sm">@errorMsg</span>
@@ -378,7 +635,7 @@
 
     <!-- Footer -->
     <footer class="bg-white border-t border-[#E2E8F0] mt-16 py-8 px-4">
-        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-[13px] text-[#475569]">
+        <div class="w-full max-w-[1600px] mx-auto px-0 sm:px-2 lg:px-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-[13px] text-[#475569]">
             <div class="font-bold text-[#0F172A] flex items-center gap-2">
                 <div class="w-5 h-5 rounded-[4px] bg-[#3341C4] flex items-center justify-center text-white font-bold text-xs">S</div>
                 <span>SmartVenue</span>
@@ -406,6 +663,15 @@
                     if (other !== menu) other.classList.add('hidden');
                 });
                 menu.classList.toggle('hidden');
+            }
+
+            function svToggleMobileNav() {
+                const drawer = document.getElementById('sv-mobile-nav');
+                const btn = document.getElementById('sv-mobile-menu-btn');
+                if (!drawer) return;
+                const willOpen = drawer.classList.contains('hidden');
+                drawer.classList.toggle('hidden');
+                if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
             }
 
             document.addEventListener('click', function (e) {
