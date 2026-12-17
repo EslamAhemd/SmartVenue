@@ -43,11 +43,23 @@
         </div>
 
         <div class="p-4 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0] text-xs text-[#475569]">
-            For security, SmartVenue only stores a cryptographic SHA-256 hash of your QR token. Present the token you received at booking confirmation when scanning at the venue gate.
+            For security, SmartVenue stores only a SHA-256 hash of the QR token. Showing a replacement pass invalidates the old token.
         </div>
 
         @if (isActive)
         {
+            @if (Model.BookingId.HasValue)
+            {
+                <form asp-controller="Qr" asp-action="Generate" method="post" class="space-y-2">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="BookingId" value="@Model.BookingId.Value" />
+                    <button type="submit" class="w-full py-2.5 bg-[#3341C4] hover:bg-[#232F9A] text-white text-sm font-semibold rounded-[12px] transition">
+                        Show a New QR Pass
+                    </button>
+                    <p class="text-xs text-center text-[#64748B]">Any saved copy of the old QR will stop working.</p>
+                </form>
+            }
+
             <form asp-controller="Qr" asp-action="Revoke" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Revoking this ticket will disable gate entry. Continue?');">
                 @Html.AntiForgeryToken()
                 <button type="submit" class="w-full py-2.5 bg-white border border-red-200 hover:bg-red-50 text-red-600 text-sm font-semibold rounded-[12px] transition">

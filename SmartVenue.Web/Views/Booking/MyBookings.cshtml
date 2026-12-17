@@ -78,7 +78,19 @@
                                 Booking Details
                             </a>
 
-                            @if (booking.QrTicketId.HasValue)
+                            @if (booking.QrTicketId.HasValue && isConfirmed &&
+                                string.Equals(booking.QrTicketStatus, "Active", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <form asp-controller="Qr" asp-action="Generate" method="post" class="flex-1">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="BookingId" value="@booking.BookingId" />
+                                    <button type="submit" class="w-full py-2.5 px-4 bg-[#3341C4] hover:bg-[#232F9A] text-white text-xs font-semibold rounded-[12px] transition flex items-center justify-center gap-1.5">
+                                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                                        <span>Show QR Pass</span>
+                                    </button>
+                                </form>
+                            }
+                            else if (booking.QrTicketId.HasValue)
                             {
                                 <a asp-controller="Qr" asp-action="Details" asp-route-id="@booking.QrTicketId.Value" class="flex-1 py-2.5 px-4 bg-[#3341C4] hover:bg-[#232F9A] text-white text-xs font-semibold rounded-[12px] text-center transition flex items-center justify-center gap-1.5">
                                     <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
@@ -97,6 +109,12 @@
                                 </form>
                             }
                         </div>
+
+                        @if (booking.QrTicketId.HasValue && isConfirmed &&
+                            string.Equals(booking.QrTicketStatus, "Active", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <p class="text-[11px] text-center text-[#64748B]">Showing a new pass replaces the previous QR code.</p>
+                        }
 
                         @if (isConfirmed)
                         {
