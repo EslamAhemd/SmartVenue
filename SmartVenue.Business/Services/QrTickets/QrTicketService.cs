@@ -250,16 +250,34 @@ namespace SmartVenue.Business.Services.QrTickets
                     "Subscription has no remaining uses.");
             }
 
-            // Prevent duplicate QR tickets.
+            var token = GenerateSecureToken();
             var existingTicket = await _context.QrTickets
-                .AnyAsync(t =>
+                .FirstOrDefaultAsync(t =>
                     t.CustomerSubscriptionId == subscriptionId);
 
-            if (existingTicket)
-                throw new InvalidOperationException(
-                    "A QR Ticket already exists for this subscription.");
+            // The raw token is intentionally never stored. Reissue by replacing its hash,
+            // so the previous QR immediately stops working while the one-to-one ticket row remains.
+            if (existingTicket != null)
+            {
+                existingTicket.TicketCodeHash = GenerateTokenHash(token);
+                existingTicket.Status = TicketStatus.Active;
+                existingTicket.IssuedAt = now;
+                existingTicket.ExpiresAt = subscription.ExpiresAt;
+                existingTicket.UpdatedAt = now;
+                existingTicket.UpdatedBy = userId;
 
-            var token = GenerateSecureToken();
+                await _context.SaveChangesAsync();
+
+                return new QrTicketDto
+                {
+                    Id = existingTicket.Id,
+                    CustomerSubscriptionId = existingTicket.CustomerSubscriptionId,
+                    Token = token,
+                    Status = existingTicket.Status.ToString(),
+                    IssuedAt = existingTicket.IssuedAt,
+                    ExpiresAt = existingTicket.ExpiresAt
+                };
+            }
 
             var ticket = new QrTicket
             {
