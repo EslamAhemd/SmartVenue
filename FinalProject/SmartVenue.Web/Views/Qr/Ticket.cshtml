@@ -12,11 +12,11 @@
 
 <section class="max-w-lg mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
 
-    <a asp-controller="Home"
-       asp-action="Index"
+    <a asp-controller="@(isSubscription ? "Subscription" : "Booking")"
+       asp-action="@(isSubscription ? "MySubscriptions" : "MyBookings")"
        class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475569] hover:text-[#0F172A] mb-6">
         <i data-lucide="arrow-left" class="w-4 h-4"></i>
-        <span>Back to Home</span>
+        <span>@(isSubscription ? "Back to My Subscriptions" : "Back to My Bookings")</span>
     </a>
 
     <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 sm:p-8 text-center space-y-5">
@@ -68,21 +68,8 @@
         else
         {
             <p class="text-sm text-amber-600">
-                QR image is not available. The original token is only shown immediately after ticket generation.
+                QR image is not available. Return to My Bookings and generate a replacement pass.
             </p>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(Model.Token))
-        {
-            <div class="p-3 rounded-[12px] bg-[#F6F7FB] border border-[#E2E8F0] text-left">
-                <span class="text-[11px] font-bold uppercase text-[#475569] block mb-1">
-                    QR Token
-                </span>
-
-                <code class="text-xs text-[#3341C4] break-all select-all">
-                    @Model.Token
-                </code>
-            </div>
         }
 
         <div class="grid grid-cols-2 gap-3 text-xs text-[#475569] pt-2 border-t border-[#E2E8F0]">

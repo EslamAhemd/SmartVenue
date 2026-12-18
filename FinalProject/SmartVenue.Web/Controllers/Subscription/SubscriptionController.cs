@@ -52,6 +52,29 @@ namespace SmartVenue.Web.Controllers.Subscription
 
             return View(subscriptions);
         }
+
+        [HttpPost("Cancel/{subscriptionId:int}")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Cancel(int subscriptionId)
+        {
+            try
+            {
+                var cancelled = await _subscriptionService.CancelSubscriptionAsync(subscriptionId);
+                TempData[cancelled ? "SubscriptionSuccess" : "SubscriptionError"] = cancelled
+                    ? "Subscription cancelled. Any refund is handled according to the venue policy and payment method."
+                    : "This subscription could not be cancelled.";
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["SubscriptionError"] = ex.Message;
+            }
+
+            return RedirectToAction(nameof(MySubscriptions));
+        }
     }
 
 }

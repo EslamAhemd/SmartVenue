@@ -20,6 +20,13 @@
         </div>
     }
 
+    @if (TempData["SubscriptionSuccess"] != null)
+    {
+        <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+            @TempData["SubscriptionSuccess"]
+        </div>
+    }
+
     @if (Model == null || !Model.Any())
     {
         <div class="p-6 rounded-xl bg-[#F6F7FB] border border-[#E2E8F0] text-sm text-[#475569]">
@@ -87,28 +94,32 @@
                     }
                     else if (subscription.Status == "Active")
                     {
-                        <div class="border-t border-[#E2E8F0] pt-3 flex items-center justify-end">
-                            @if (subscription.QrTicketId.HasValue)
-                            {
-                                <a asp-controller="Qr" asp-action="Details" asp-route-id="@subscription.QrTicketId.Value"
-                                   class="px-4 py-2 bg-[#3341C4] hover:bg-[#232F9A] text-white text-xs font-semibold rounded-[10px] transition inline-flex items-center gap-1.5">
+                        <div class="border-t border-[#E2E8F0] pt-3">
+                            <form asp-controller="Qr" asp-action="GenerateSubscription" method="post" class="space-y-2">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="customerSubscriptionId" value="@subscription.Id" />
+                                <button type="submit"
+                                        class="w-full px-4 py-2 bg-[#0F766E] hover:opacity-90 text-white text-xs font-semibold rounded-[10px] transition inline-flex items-center justify-center gap-1.5">
                                     <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
-                                    <span>View Ticket Status</span>
-                                </a>
-                            }
-                            else
-                            {
-                                <form asp-controller="Qr" asp-action="GenerateSubscription" method="post" class="inline">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="customerSubscriptionId" value="@subscription.Id" />
-                                    <button type="submit"
-                                            class="px-4 py-2 bg-[#0F766E] hover:opacity-90 text-white text-xs font-semibold rounded-[10px] transition inline-flex items-center gap-1.5">
-                                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
-                                        <span>Generate QR Pass</span>
-                                    </button>
-                                </form>
-                            }
+                                    <span>Show QR Pass</span>
+                                </button>
+                                @if (subscription.QrTicketId.HasValue)
+                                {
+                                    <p class="text-xs text-center text-[#64748B]">Showing a new pass replaces the previous QR code.</p>
+                                }
+                            </form>
                         </div>
+                    }
+
+                    @if (subscription.Status == "Active" || subscription.Status == "PendingPayment")
+                    {
+                        <form asp-controller="Subscription" asp-action="Cancel" asp-route-subscriptionId="@subscription.Id" method="post"
+                              onsubmit="return confirm('Cancel this subscription? Any refund depends on the venue policy and payment method.');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="w-full border border-red-200 px-4 py-2 text-xs font-semibold text-red-600 rounded-[10px] hover:bg-red-50 transition">
+                                Cancel Subscription
+                            </button>
+                        </form>
                     }
                 </div>
             }
