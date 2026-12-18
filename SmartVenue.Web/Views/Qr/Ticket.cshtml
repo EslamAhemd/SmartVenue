@@ -12,11 +12,11 @@
 
 <section class="max-w-lg mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
 
-    <a asp-controller="Home"
-       asp-action="Index"
+    <a asp-controller="@(isSubscription ? "Subscription" : "Booking")"
+       asp-action="@(isSubscription ? "MySubscriptions" : "MyBookings")"
        class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475569] hover:text-[#0F172A] mb-6">
         <i data-lucide="arrow-left" class="w-4 h-4"></i>
-        <span>Back to Home</span>
+        <span>@(isSubscription ? "Back to My Subscriptions" : "Back to My Bookings")</span>
     </a>
 
     <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 sm:p-8 text-center space-y-5">
